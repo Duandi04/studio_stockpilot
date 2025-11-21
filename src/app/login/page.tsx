@@ -9,7 +9,7 @@ import {
   createUserWithEmailAndPassword,
 } from 'firebase/auth';
 import type { FirebaseError } from 'firebase/app';
-import { useAuth } from '@/firebase';
+import { useAuth, useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -22,8 +22,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Warehouse, Copy, Eye, EyeOff } from 'lucide-react';
+import { Warehouse, Copy, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { users as mockUsers } from '@/lib/data';
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+
 
 const MOCK_PASSWORD = 'password123';
 
@@ -77,9 +79,19 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSeeding, setIsSeeding] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const auth = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const { user, isUserLoading } = useUser();
+
+  // Redirect if user is already logged in
+  useEffect(() => {
+    if (!isUserLoading && user) {
+      router.push('/');
+    }
+  }, [user, isUserLoading, router]);
+
 
   useEffect(() => {
     const seedUsers = async () => {
@@ -88,27 +100,20 @@ export default function LoginPage() {
       console.log('Starting user seeding...');
       for (const user of mockUsers) {
         try {
-          // This is a workaround to check for existence without logging in.
-          // In a real app, you might use a server-side function to check.
-          // Here, we create if we get a "user not found" error on a dummy sign-in attempt.
           await signInWithEmailAndPassword(auth, user.email, `dummy-password-for-check-${Date.now()}`);
         } catch (error) {
           const firebaseError = error as FirebaseError;
-          // Only attempt to create the user if they are truly not found.
-          // Other errors (like 'invalid-credential') mean the user exists.
           if (firebaseError.code === 'auth/user-not-found') {
             try {
               await createUserWithEmailAndPassword(auth, user.email, MOCK_PASSWORD);
               console.log(`Successfully created user: ${user.email}`);
             } catch (creationError) {
               const creationFirebaseError = creationError as FirebaseError;
-              // This might happen in a race condition, but it's safe to ignore.
               if (creationFirebaseError.code !== 'auth/email-already-in-use') {
                 console.error(`Failed to create user ${user.email}:`, creationFirebaseError.message);
               }
             }
           } else if (firebaseError.code !== 'auth/invalid-credential') {
-            // Log other unexpected errors during the check.
              console.error(`Error checking user ${user.email}:`, firebaseError.message);
           }
         }
@@ -129,6 +134,8 @@ export default function LoginPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    setError(null);
+
     if (!auth) {
         toast({
             variant: "destructive",
@@ -140,13 +147,15 @@ export default function LoginPage() {
     }
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      router.push('/');
+      // The useEffect hook will handle redirection once the user state is updated.
     } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Login Failed',
-        description: error.message,
-      });
+       const firebaseError = error as FirebaseError;
+       if (firebaseError.code === 'auth/invalid-credential' || firebaseError.code === 'auth/user-not-found' || firebaseError.code === 'auth/wrong-password') {
+        setError('Invalid email or password. Please try again.');
+      } else {
+        setError('An unexpected error occurred. Please try again.');
+        console.error("Login Error:", firebaseError);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -184,6 +193,15 @@ export default function LoginPage() {
     }
   };
 
+  if (isUserLoading || user) {
+    // Show a loading screen or skeleton while checking auth state or redirecting
+    return (
+       <div className="flex items-center justify-center min-h-screen bg-background">
+        <Warehouse className="w-12 h-12 animate-pulse text-primary" />
+      </div>
+    )
+  }
+
   return (
     <main className="flex flex-col items-center justify-center min-h-screen bg-background p-4 gap-8">
        <Card className="w-full max-w-sm">
@@ -198,6 +216,13 @@ export default function LoginPage() {
         </CardHeader>
         <form onSubmit={handleLogin}>
           <CardContent className="space-y-4">
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Login Failed</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input

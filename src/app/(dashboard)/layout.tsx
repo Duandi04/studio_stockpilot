@@ -18,6 +18,8 @@ export default function DashboardLayout({
   const router = useRouter();
 
   useEffect(() => {
+    // This check is now primarily for when a user's session expires while they are using the app.
+    // Initial login redirection is handled by the middleware and the login page itself.
     if (!isUserLoading && !user) {
       router.push('/login');
     }
