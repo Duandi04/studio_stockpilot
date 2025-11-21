@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   // Firebase Studio Cloud Workstation environment.
   allowedDevOrigins: [
     '6000-firebase-studio-1763693225245.cluster-73qgvk7hjjadkrjeyexca5ivva.cloudworkstations.dev',
+    '9000-firebase-studio-1763693225245.cluster-73qgvk7hjjadkrjeyexca5ivva.cloudworkstations.dev'
   ],
   typescript: {
     ignoreBuildErrors: true,
