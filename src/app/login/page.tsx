@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -110,25 +111,22 @@ export default function LoginPage() {
       
       console.log('Checking if seeding is required...');
 
-      // First, check if the admin user already exists to prevent re-seeding.
-      try {
-        await signInWithEmailAndPassword(auth, 'admin@stockpilot.com', MOCK_PASSWORD);
-        await signOut(auth); // Sign out immediately after check
-        console.log('Admin user exists. Seeding is not required.');
-        setIsSeeding(false);
-        return;
-      } catch (error) {
-        // This is expected if the user doesn't exist yet.
-        console.log('Admin user not found, proceeding with seed.');
+      // A simple way to check if seeding has likely run is to see if the products collection is populated.
+      const productsSnapshot = await getDocs(collection(firestore, 'products'));
+      if (!productsSnapshot.empty) {
+          console.log('Products collection is not empty. Seeding is not required.');
+          setIsSeeding(false);
+          return;
       }
-
+      
       setIsSeeding(true);
       console.log('Starting database seeding...');
       
       try {
         // --- Seed Users ---
         for (const userData of mockUsers) {
-            console.log(`Creating auth user and Firestore doc for: ${userData.email}`);
+          try {
+            console.log(`Attempting to create auth user and Firestore doc for: ${userData.email}`);
             const userCredential = await createUserWithEmailAndPassword(
               auth,
               userData.email,
@@ -148,15 +146,21 @@ export default function LoginPage() {
 
             // Sign out to create the next user
             await signOut(auth);
+          } catch (error: any) {
+             if (error.code === 'auth/email-already-in-use') {
+                console.log(`User ${userData.email} already exists. Skipping.`);
+             } else {
+                throw error; // Re-throw other errors
+             }
+          }
         }
         
         // --- Seed Products ---
-        const productsRef = collection(firestore, "products");
         console.log("Seeding products...");
         const batch = writeBatch(firestore);
         
         for (const productData of initialProducts) {
-          const productRef = doc(productsRef);
+          const productRef = doc(collection(firestore, 'products'));
           const productId = productRef.id;
           const initialStock = Math.floor(Math.random() * 100) + 20;
 
