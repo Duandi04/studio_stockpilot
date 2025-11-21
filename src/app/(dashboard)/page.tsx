@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -122,8 +123,8 @@ export default function DashboardPage() {
         ...outgoingMovements.map(m => ({ ...m, type: 'out' as const, date: m.shippedDate })),
     ];
     
-    combined.sort((a, b) => (b.date as any) - (a.date as any));
-    
+    combined.sort((a, b) => ((b.date as any)?.toDate() ?? new Date(0)) - ((a.date as any)?.toDate() ?? new Date(0)));
+
     return combined.slice(0, 5);
 
   }, [incomingMovements, outgoingMovements]);
@@ -180,7 +181,7 @@ export default function DashboardPage() {
             )}
           </CardContent>
         </Card>
-        <Card className="lg-col-span-3">
+        <Card className="lg:col-span-3">
           <CardHeader>
             <CardTitle>Recent Transactions</CardTitle>
             <CardDescription>
@@ -211,6 +212,7 @@ export default function DashboardPage() {
                     const product = products?.find(
                       (p) => p.id === movement.productId
                     );
+                    const movementDate = (movement.date as any)?.toDate();
                     return (
                       <TableRow key={movement.id}>
                         <TableCell className="font-medium">
@@ -232,8 +234,8 @@ export default function DashboardPage() {
                           {movement.quantity}
                         </TableCell>
                         <TableCell className="text-right text-muted-foreground">
-                          {movement.date ? format(
-                            (movement.date as any).toDate(),
+                          {movementDate ? format(
+                            movementDate,
                             'PP'
                           ) : 'N/A'}
                         </TableCell>
