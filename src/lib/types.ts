@@ -11,15 +11,25 @@ export type Product = {
   name: string;
   sku: string;
   category: string;
-  stock: number;
+  // Stock is now a derived property from batches
+  stock: number; 
   safetyStock: number;
   unit: string;
   image: string;
   imageHint: string;
 };
 
+export type ProductBatch = {
+  id: string;
+  productId: string;
+  quantity: number;
+  productionDate: Date;
+  expiryDate: Date;
+}
+
 export type StockMovement = {
   id: string;
+  batchId: string;
   productId: string;
   type: "in" | "out";
   quantity: number;

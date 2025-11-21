@@ -6,7 +6,7 @@ export default function StockMovementsPage() {
     <>
       <PageHeader
         title="Stock Movements"
-        description="Record incoming and outgoing stock, and view transaction history."
+        description="Record incoming and outgoing stock batches, and view transaction history."
       />
       <StockClient />
     </>
