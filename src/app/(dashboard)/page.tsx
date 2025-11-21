@@ -1,10 +1,12 @@
+'use client';
+
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -12,22 +14,125 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { products, stockMovements } from "@/lib/data";
-import { Boxes, Users, AlertTriangle } from "lucide-react";
-import { PageHeader } from "@/components/page-header";
-import { format } from "date-fns";
-import { cn } from "@/lib/utils";
-import { StockMovementsChart } from "./stock-movements-chart";
+} from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Boxes, Users, AlertTriangle } from 'lucide-react';
+import { PageHeader } from '@/components/page-header';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
+import { StockMovementsChart } from './stock-movements-chart';
+import {
+  useCollection,
+  useFirestore,
+  useMemoFirebase,
+} from '@/firebase';
+import { collection, limit, orderBy, query, where, collectionGroup } from 'firebase/firestore';
+import type { Product, StockMovement, User } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useMemo } from 'react';
+
+function DashboardCard({
+  title,
+  value,
+  description,
+  icon: Icon,
+  iconClass,
+  isLoading,
+}: {
+  title: string;
+  value: string | number;
+  description: string;
+  icon: React.ElementType;
+  iconClass?: string;
+  isLoading: boolean;
+}) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        <Icon className={cn('h-4 w-4 text-muted-foreground', iconClass)} />
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <>
+            <Skeleton className="h-8 w-1/4 mb-1" />
+            <Skeleton className="h-3 w-3/4" />
+          </>
+        ) : (
+          <>
+            <div className="text-2xl font-bold">{value}</div>
+            <p className="text-xs text-muted-foreground">{description}</p>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function DashboardPage() {
-  const lowStockProducts = products.filter(
-    (p) => p.stock < p.safetyStock
-  ).length;
-  
-  // In a real app, this would come from Firestore or your user management system
-  const totalUsers = 5;
+  const firestore = useFirestore();
+
+  const productsQuery = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'products') : null),
+    [firestore]
+  );
+  const { data: products, isLoading: productsLoading } =
+    useCollection<Product>(productsQuery);
+
+  const usersQuery = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'users') : null),
+    [firestore]
+  );
+  const { data: users, isLoading: usersLoading } = useCollection<User>(
+    usersQuery
+  );
+
+  const incomingMovementsQuery = useMemoFirebase(
+    () =>
+      firestore
+        ? query(
+            collectionGroup(firestore, 'incoming_stock'),
+            orderBy('receivedDate', 'desc'),
+            limit(5)
+          )
+        : null,
+    [firestore]
+  );
+  const { data: incomingMovements, isLoading: incomingLoading } = useCollection<StockMovement>(incomingMovementsQuery);
+
+  const outgoingMovementsQuery = useMemoFirebase(
+    () =>
+      firestore
+        ? query(
+            collectionGroup(firestore, 'outgoing_stock'),
+            orderBy('shippedDate', 'desc'),
+            limit(5)
+          )
+        : null,
+    [firestore]
+  );
+  const { data: outgoingMovements, isLoading: outgoingLoading } = useCollection<StockMovement>(outgoingMovementsQuery);
+
+
+  const stockMovements = useMemo(() => {
+    if (!incomingMovements || !outgoingMovements) return [];
+    
+    const combined = [
+        ...incomingMovements.map(m => ({ ...m, type: 'in' as const, date: m.receivedDate })),
+        ...outgoingMovements.map(m => ({ ...m, type: 'out' as const, date: m.shippedDate })),
+    ];
+    
+    combined.sort((a, b) => (b.date as any) - (a.date as any));
+    
+    return combined.slice(0, 5);
+
+  }, [incomingMovements, outgoingMovements]);
+
+
+  const lowStockProducts =
+    products?.filter((p) => p.stockLevel < p.safetyStock).length ?? 0;
+
+  const isLoading = productsLoading || usersLoading || incomingLoading || outgoingLoading;
 
   return (
     <>
@@ -36,46 +141,28 @@ export default function DashboardPage() {
         description="Here's a snapshot of your inventory."
       />
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Products
-            </CardTitle>
-            <Boxes className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{products.length}</div>
-            <p className="text-xs text-muted-foreground">
-              Unique products in inventory
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Low Stock Alerts
-            </CardTitle>
-            <AlertTriangle className="h-4 w-4 text-destructive" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{lowStockProducts}</div>
-            <p className="text-xs text-muted-foreground">
-              Items below safety stock level
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Users</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalUsers}</div>
-            <p className="text-xs text-muted-foreground">
-              Active users in the system
-            </p>
-          </CardContent>
-        </Card>
+        <DashboardCard
+          title="Total Products"
+          value={products?.length ?? 0}
+          description="Unique products in inventory"
+          icon={Boxes}
+          isLoading={productsLoading}
+        />
+        <DashboardCard
+          title="Low Stock Alerts"
+          value={lowStockProducts}
+          description="Items below safety stock level"
+          icon={AlertTriangle}
+          iconClass="text-destructive"
+          isLoading={productsLoading}
+        />
+        <DashboardCard
+          title="Total Users"
+          value={users?.length ?? 0}
+          description="Active users in the system"
+          icon={Users}
+          isLoading={usersLoading}
+        />
       </div>
       <div className="grid gap-4 mt-6 md:grid-cols-2 lg:grid-cols-7">
         <Card className="lg:col-span-4">
@@ -86,10 +173,14 @@ export default function DashboardPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <StockMovementsChart />
+            {isLoading ? (
+              <Skeleton className="h-[300px]" />
+            ) : (
+              <StockMovementsChart />
+            )}
           </CardContent>
         </Card>
-        <Card className="lg:col-span-3">
+        <Card className="lg-col-span-3">
           <CardHeader>
             <CardTitle>Recent Transactions</CardTitle>
             <CardDescription>
@@ -97,34 +188,41 @@ export default function DashboardPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Product</TableHead>
-                  <TableHead className="text-center">Type</TableHead>
-                  <TableHead className="text-right">Quantity</TableHead>
-                  <TableHead className="text-right">Date</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {stockMovements
-                  .slice(0, 5)
-                  .map((movement) => {
-                    const product = products.find(
+            {isLoading ? (
+              <div className="space-y-4">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Product</TableHead>
+                    <TableHead className="text-center">Type</TableHead>
+                    <TableHead className="text-right">Quantity</TableHead>
+                    <TableHead className="text-right">Date</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {stockMovements?.map((movement) => {
+                    const product = products?.find(
                       (p) => p.id === movement.productId
                     );
                     return (
                       <TableRow key={movement.id}>
                         <TableCell className="font-medium">
-                          {product?.name ?? "Unknown Product"}
+                          {product?.name ?? 'Unknown Product'}
                         </TableCell>
                         <TableCell className="text-center">
                           <Badge
                             variant="outline"
                             className={cn(
-                              movement.type === "in"
-                                ? "text-accent border-accent"
-                                : "text-destructive border-destructive"
+                              movement.type === 'in'
+                                ? 'text-accent border-accent'
+                                : 'text-destructive border-destructive'
                             )}
                           >
                             {movement.type.toUpperCase()}
@@ -134,13 +232,17 @@ export default function DashboardPage() {
                           {movement.quantity}
                         </TableCell>
                         <TableCell className="text-right text-muted-foreground">
-                          {format(movement.timestamp, "PP")}
+                          {movement.date ? format(
+                            (movement.date as any).toDate(),
+                            'PP'
+                          ) : 'N/A'}
                         </TableCell>
                       </TableRow>
                     );
                   })}
-              </TableBody>
-            </Table>
+                </TableBody>
+              </Table>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -1,6 +1,7 @@
 export type User = {
   id: string;
-  name: string;
+  firstName: string;
+  lastName: string;
   email: string;
   role: "Admin" | "Stock Manager" | "Employee";
   avatar: string;
@@ -11,28 +12,34 @@ export type Product = {
   name: string;
   sku: string;
   category: string;
-  // Stock is now a derived property from batches
-  stock: number; 
+  stockLevel: number;
   safetyStock: number;
   unit: string;
-  image: string;
+  imageUrl: string;
   imageHint: string;
 };
 
-export type ProductBatch = {
+// Represents a batch of stock that has come in.
+// This is stored in the `incoming_stock` subcollection.
+export type IncomingStock = {
   id: string;
   productId: string;
   quantity: number;
-  productionDate: Date;
-  expiryDate: Date;
+  receivedDate: Date;
+  userId: string;
+  qrCode: string;
 }
 
-export type StockMovement = {
+// Represents a record of stock that has gone out.
+// This is stored in the `outgoing_stock` subcollection.
+export type OutgoingStock = {
   id: string;
-  batchId: string;
   productId: string;
-  type: "in" | "out";
   quantity: number;
-  timestamp: Date;
-  user: string;
-};
+  shippedDate: Date;
+  userId: string;
+  qrCode: string; // This will reference the QR code of the IncomingStock batch
+}
+
+// A generic type for representing any stock movement in the UI
+export type StockMovement = IncomingStock | OutgoingStock;

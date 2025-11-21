@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -9,7 +8,8 @@ import {
   createUserWithEmailAndPassword,
 } from 'firebase/auth';
 import type { FirebaseError } from 'firebase/app';
-import { useAuth, useUser } from '@/firebase';
+import { useAuth, useUser, useFirestore } from '@/firebase';
+import { doc, setDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -24,8 +24,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Warehouse, Copy, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { users as mockUsers } from '@/lib/data';
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const MOCK_PASSWORD = 'password123';
 
@@ -46,14 +45,19 @@ function SeededUserAccounts() {
         <CardTitle className="text-lg">Test Accounts</CardTitle>
         <CardDescription>
           Use these pre-seeded accounts to test different roles. The password
-          for all accounts is: <code className="font-mono bg-muted p-1 rounded">{MOCK_PASSWORD}</code>
+          for all accounts is:{' '}
+          <code className="font-mono bg-muted p-1 rounded">
+            {MOCK_PASSWORD}
+          </code>
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {mockUsers.map((user) => (
           <div key={user.id} className="flex items-center justify-between">
             <div>
-              <p className="font-semibold">{user.name}</p>
+              <p className="font-semibold">
+                {user.firstName} {user.lastName}
+              </p>
               <p className="text-sm text-muted-foreground">{user.email}</p>
               <p className="text-xs text-muted-foreground">Role: {user.role}</p>
             </div>
@@ -72,7 +76,6 @@ function SeededUserAccounts() {
   );
 }
 
-
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -81,6 +84,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const auth = useAuth();
+  const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
@@ -92,44 +96,74 @@ export default function LoginPage() {
     }
   }, [user, isUserLoading, router]);
 
-
   useEffect(() => {
     const seedUsers = async () => {
-      if (!auth) return;
+      if (!auth || !firestore) return;
       setIsSeeding(true);
       console.log('Starting user seeding...');
-      for (const user of mockUsers) {
+      let needsSignOut = false;
+      for (const userData of mockUsers) {
         try {
-          await signInWithEmailAndPassword(auth, user.email, `dummy-password-for-check-${Date.now()}`);
+          // This is a dummy sign-in attempt to check if user exists.
+          // It's expected to fail for a correct password, but throws 'auth/user-not-found' if the user doesn't exist.
+          await signInWithEmailAndPassword(
+            auth,
+            userData.email,
+            `dummy-password-for-check-${Date.now()}`
+          );
         } catch (error) {
           const firebaseError = error as FirebaseError;
           if (firebaseError.code === 'auth/user-not-found') {
             try {
-              await createUserWithEmailAndPassword(auth, user.email, MOCK_PASSWORD);
-              console.log(`Successfully created user: ${user.email}`);
+              console.log(`Creating user: ${userData.email}`);
+              const userCredential = await createUserWithEmailAndPassword(
+                auth,
+                userData.email,
+                MOCK_PASSWORD
+              );
+              const { user: newUser } = userCredential;
+              // Add user data to Firestore
+              await setDoc(doc(firestore, 'users', newUser.uid), {
+                id: newUser.uid,
+                email: userData.email,
+                firstName: userData.firstName,
+                lastName: userData.lastName,
+                role: userData.role,
+                avatar: userData.avatar,
+              });
+              needsSignOut = true;
+              console.log(`Successfully created user: ${userData.email}`);
             } catch (creationError) {
               const creationFirebaseError = creationError as FirebaseError;
               if (creationFirebaseError.code !== 'auth/email-already-in-use') {
-                console.error(`Failed to create user ${user.email}:`, creationFirebaseError.message);
+                console.error(
+                  `Failed to create user ${userData.email}:`,
+                  creationFirebaseError.message
+                );
               }
             }
           } else if (firebaseError.code !== 'auth/invalid-credential') {
-             console.error(`Error checking user ${user.email}:`, firebaseError.message);
+            // Log other unexpected errors during the check
+            console.error(
+              `Error checking user ${userData.email}:`,
+              firebaseError.message
+            );
           }
         }
       }
-      if (auth.currentUser) {
+      // If we created a user, we will be logged in as the last one. Sign out.
+      if (needsSignOut && auth.currentUser) {
         await auth.signOut();
+        console.log('Finished seeding, signing out...');
       }
-      console.log('User seeding complete.');
+      console.log('User seeding process complete.');
       setIsSeeding(false);
     };
 
-    if (auth) {
+    if (auth && firestore) {
       seedUsers();
     }
-  }, [auth]);
-
+  }, [auth, firestore]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,24 +171,28 @@ export default function LoginPage() {
     setError(null);
 
     if (!auth) {
-        toast({
-            variant: "destructive",
-            title: "Auth not ready",
-            description: "Firebase auth is not available, please try again."
-        });
-        setIsLoading(false);
-        return;
+      toast({
+        variant: 'destructive',
+        title: 'Auth not ready',
+        description: 'Firebase auth is not available, please try again.',
+      });
+      setIsLoading(false);
+      return;
     }
     try {
       await signInWithEmailAndPassword(auth, email, password);
       // The useEffect hook will handle redirection once the user state is updated.
     } catch (error: any) {
-       const firebaseError = error as FirebaseError;
-       if (firebaseError.code === 'auth/invalid-credential' || firebaseError.code === 'auth/user-not-found' || firebaseError.code === 'auth/wrong-password') {
+      const firebaseError = error as FirebaseError;
+      if (
+        firebaseError.code === 'auth/invalid-credential' ||
+        firebaseError.code === 'auth/user-not-found' ||
+        firebaseError.code === 'auth/wrong-password'
+      ) {
         setError('Invalid email or password. Please try again.');
       } else {
         setError('An unexpected error occurred. Please try again.');
-        console.error("Login Error:", firebaseError);
+        console.error('Login Error:', firebaseError);
       }
     } finally {
       setIsLoading(false);
@@ -171,12 +209,12 @@ export default function LoginPage() {
       return;
     }
     if (!auth) {
-         toast({
-            variant: "destructive",
-            title: "Auth not ready",
-            description: "Firebase auth is not available, please try again."
-        });
-        return;
+      toast({
+        variant: 'destructive',
+        title: 'Auth not ready',
+        description: 'Firebase auth is not available, please try again.',
+      });
+      return;
     }
     try {
       await sendPasswordResetEmail(auth, email);
@@ -196,22 +234,24 @@ export default function LoginPage() {
   if (isUserLoading || user) {
     // Show a loading screen or skeleton while checking auth state or redirecting
     return (
-       <div className="flex items-center justify-center min-h-screen bg-background">
+      <div className="flex items-center justify-center min-h-screen bg-background">
         <Warehouse className="w-12 h-12 animate-pulse text-primary" />
       </div>
-    )
+    );
   }
 
   return (
     <main className="flex flex-col items-center justify-center min-h-screen bg-background p-4 gap-8">
-       <Card className="w-full max-w-sm">
+      <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <div className="flex justify-center items-center mb-4">
             <Warehouse className="w-8 h-8 text-primary" />
           </div>
           <CardTitle className="text-2xl">Welcome to StockPilot</CardTitle>
           <CardDescription>
-            {isSeeding ? 'Seeding user accounts...' : 'Enter your credentials to access your account.'}
+            {isSeeding
+              ? 'Seeding user accounts...'
+              : 'Enter your credentials to access your account.'}
           </CardDescription>
         </CardHeader>
         <form onSubmit={handleLogin}>
@@ -274,8 +314,19 @@ export default function LoginPage() {
             </div>
           </CardContent>
           <CardFooter>
-            <Button type="submit" className="w-full" disabled={isLoading || isSeeding}>
-              {isLoading ? 'Signing In...' : 'Sign In'}
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={isLoading || isSeeding}
+            >
+              {isLoading || isSeeding ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : null}
+              {isLoading
+                ? 'Signing In...'
+                : isSeeding
+                ? 'Please wait...'
+                : 'Sign In'}
             </Button>
           </CardFooter>
         </form>
