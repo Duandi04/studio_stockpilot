@@ -31,15 +31,15 @@ export default function StockMovementsPage() {
     useCollection<Product>(productsQuery);
 
   const incomingStockQuery = useMemoFirebase(
-    () => (firestore ? query(collectionGroup(firestore, 'incoming_stock'), orderBy('receivedDate', 'desc')) : null),
-    [firestore]
+    () => (firestore && isCurrentUserAdmin ? query(collectionGroup(firestore, 'incoming_stock'), orderBy('receivedDate', 'desc')) : null),
+    [firestore, isCurrentUserAdmin]
   );
   const { data: incomingStock, isLoading: incomingLoading } =
     useCollection<IncomingStock>(incomingStockQuery);
     
   const outgoingStockQuery = useMemoFirebase(
-    () => (firestore ? query(collectionGroup(firestore, 'outgoing_stock'), orderBy('shippedDate', 'desc')) : null),
-    [firestore]
+    () => (firestore && isCurrentUserAdmin ? query(collectionGroup(firestore, 'outgoing_stock'), orderBy('shippedDate', 'desc')) : null),
+    [firestore, isCurrentUserAdmin]
   );
   const { data: outgoingStock, isLoading: outgoingLoading } =
     useCollection<OutgoingStock>(outgoingStockQuery);

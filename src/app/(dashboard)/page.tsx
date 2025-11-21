@@ -87,34 +87,34 @@ export default function DashboardPage() {
     useCollection<Product>(productsQuery);
 
   const allUsersQuery = useMemoFirebase(
-    () => (firestore ? collection(firestore, 'users') : null),
-    [firestore]
+    () => (firestore && isCurrentUserAdmin ? collection(firestore, 'users') : null),
+    [firestore, isCurrentUserAdmin]
   );
   const { data: allUsers, isLoading: areAllUsersLoading } = useCollection<User>(allUsersQuery);
 
   const incomingMovementsQuery = useMemoFirebase(
     () =>
-      firestore
+      (firestore && isCurrentUserAdmin)
         ? query(
             collectionGroup(firestore, 'incoming_stock'),
             orderBy('receivedDate', 'desc'),
             limit(5)
           )
         : null,
-    [firestore]
+    [firestore, isCurrentUserAdmin]
   );
   const { data: incomingMovements, isLoading: incomingLoading } = useCollection<StockMovement>(incomingMovementsQuery);
 
   const outgoingMovementsQuery = useMemoFirebase(
     () =>
-      firestore
+      (firestore && isCurrentUserAdmin)
         ? query(
             collectionGroup(firestore, 'outgoing_stock'),
             orderBy('shippedDate', 'desc'),
             limit(5)
           )
         : null,
-    [firestore]
+    [firestore, isCurrentUserAdmin]
   );
   const { data: outgoingMovements, isLoading: outgoingLoading } = useCollection<StockMovement>(outgoingMovementsQuery);
 

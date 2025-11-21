@@ -35,7 +35,6 @@ type ProductWithMovement = Product & {
 export function AnalysisClient() {
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
-  const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
   const productsQuery = useMemoFirebase(
     () => (firestore ? collection(firestore, "products") : null),
