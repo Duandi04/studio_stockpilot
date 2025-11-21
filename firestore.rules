@@ -13,7 +13,8 @@
  *
  * Key Security Decisions:
  * - User Isolation: Users can create, read, update, and delete their own /users/{userId} document,
- *   but they cannot see or interact with any other user's document. Listing users is disabled.
+ *   but they cannot see or interact with any other user's document. Listing users is disabled for non-admins.
+ * - Admin User Listing: Admin users are allowed to list all users for management purposes.
  * - Collaborative Inventory: Any user who is signed in is considered a trusted operator. They are
  *   granted read and write access to the global /products collection and all stock subcollections.
  *   This facilitates a flexible, team-based approach to inventory management.
@@ -25,7 +26,8 @@
  * Denormalization for Authorization:
  * To ensure fast and simple authorization, stock records (`IncomingStock`, `OutgoingStock`) must
  * contain a `userId` field. This field is used to verify ownership for update and delete operations
- * without needing to perform slow and costly `get()` calls to other documents.
+ * without needing to perform slow and costly `get()` calls to other documents. The user's role is
+ * checked via a `get()` call only for admin-level list operations, which is an acceptable trade-off.
  *
  * Structural Segregation:
  * The data model naturally separates user-private data (/users) from shared business data (/products),
@@ -51,6 +53,15 @@ service cloud.firestore {
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
+    
+    /**
+     * Checks if the requesting user has the 'Admin' role.
+     * This requires a `get` operation, so it should be used sparingly,
+     * primarily for collection-group reads or admin-only list views.
+     */
+     function isAdmin() {
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin';
+     }
 
     /**
      * Validates that the user creating a new record is setting the ownership
@@ -74,13 +85,13 @@ service cloud.firestore {
      * @path /users/{userId}
      * @allow (create) An authenticated user creating their own profile document, where the document ID matches their UID. `auth.uid: "user_abc", path: "/users/user_abc"`
      * @allow (get, update, delete) A user reading, modifying, or deleting their own profile. `auth.uid: "user_abc", path: "/users/user_abc"`
-     * @deny (list) Any user attempting to list all user profiles. `auth.uid: "user_abc", path: "/users"`
+     * @allow (list) An Admin user listing all user profiles. `auth.uid: "admin_user", path: "/users"`
      * @deny (get) A user attempting to read another user's profile. `auth.uid: "user_abc", path: "/users/user_xyz"`
-     * @principle Restricts access to a user's own data tree, ensuring user privacy and data isolation.
+     * @principle Restricts access to a user's own data tree, ensuring user privacy and data isolation, with an exception for admins.
      */
     match /users/{userId} {
-      allow get: if isOwner(userId);
-      allow list: if false;
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
       allow create: if isOwner(userId) && request.resource.data.id == userId;
       allow update: if isOwner(userId) && resource != null && request.resource.data.id == resource.data.id;
       allow delete: if isOwner(userId) && resource != null;
