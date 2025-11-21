@@ -20,12 +20,11 @@ export default function UsersPage() {
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
   
-  // currentUser is guaranteed to be non-null by the layout
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
   const allUsersQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? collection(firestore, 'users') : null),
-    [firestore, isCurrentUserAdmin]
+    () => (firestore ? collection(firestore, 'users') : null),
+    [firestore]
   );
   const { data: allUsers, isLoading: areAllUsersLoading } =
     useCollection<User>(allUsersQuery);

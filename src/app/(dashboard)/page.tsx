@@ -87,34 +87,34 @@ export default function DashboardPage() {
     useCollection<Product>(productsQuery);
 
   const allUsersQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? collection(firestore, 'users') : null),
-    [firestore, isCurrentUserAdmin]
+    () => (firestore ? collection(firestore, 'users') : null),
+    [firestore]
   );
   const { data: allUsers, isLoading: areAllUsersLoading } = useCollection<User>(allUsersQuery);
 
   const incomingMovementsQuery = useMemoFirebase(
     () =>
-      firestore && isCurrentUserAdmin
+      firestore
         ? query(
             collectionGroup(firestore, 'incoming_stock'),
             orderBy('receivedDate', 'desc'),
             limit(5)
           )
         : null,
-    [firestore, isCurrentUserAdmin]
+    [firestore]
   );
   const { data: incomingMovements, isLoading: incomingLoading } = useCollection<StockMovement>(incomingMovementsQuery);
 
   const outgoingMovementsQuery = useMemoFirebase(
     () =>
-      firestore && isCurrentUserAdmin
+      firestore
         ? query(
             collectionGroup(firestore, 'outgoing_stock'),
             orderBy('shippedDate', 'desc'),
             limit(5)
           )
         : null,
-    [firestore, isCurrentUserAdmin]
+    [firestore]
   );
   const { data: outgoingMovements, isLoading: outgoingLoading } = useCollection<StockMovement>(outgoingMovementsQuery);
 
@@ -135,8 +135,9 @@ export default function DashboardPage() {
   const lowStockProducts =
     products?.filter((p) => p.stockLevel < p.safetyStock).length ?? 0;
 
-  const isLoading = productsLoading || (isCurrentUserAdmin && (incomingLoading || outgoingLoading || areAllUsersLoading));
-  const isUserCardLoading = isCurrentUserAdmin && areAllUsersLoading;
+  const isLoading = productsLoading || incomingLoading || outgoingLoading || areAllUsersLoading;
+  const isUserCardLoading = areAllUsersLoading;
+
 
   return (
     <>

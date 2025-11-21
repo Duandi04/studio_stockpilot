@@ -21,7 +21,6 @@ export default function StockMovementsPage() {
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
   
-  // currentUser is guaranteed to be loaded by the layout
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
   
   const productsQuery = useMemoFirebase(
@@ -32,15 +31,15 @@ export default function StockMovementsPage() {
     useCollection<Product>(productsQuery);
 
   const incomingStockQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? query(collectionGroup(firestore, 'incoming_stock'), orderBy('receivedDate', 'desc')) : null),
-    [firestore, isCurrentUserAdmin]
+    () => (firestore ? query(collectionGroup(firestore, 'incoming_stock'), orderBy('receivedDate', 'desc')) : null),
+    [firestore]
   );
   const { data: incomingStock, isLoading: incomingLoading } =
     useCollection<IncomingStock>(incomingStockQuery);
     
   const outgoingStockQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? query(collectionGroup(firestore, 'outgoing_stock'), orderBy('shippedDate', 'desc')) : null),
-    [firestore, isCurrentUserAdmin]
+    () => (firestore ? query(collectionGroup(firestore, 'outgoing_stock'), orderBy('shippedDate', 'desc')) : null),
+    [firestore]
   );
   const { data: outgoingStock, isLoading: outgoingLoading } =
     useCollection<OutgoingStock>(outgoingStockQuery);

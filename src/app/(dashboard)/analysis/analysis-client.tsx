@@ -45,14 +45,15 @@ export function AnalysisClient() {
     useCollection<Product>(productsQuery);
 
   const outgoingStockQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? collectionGroup(firestore, "outgoing_stock") : null),
-    [firestore, isCurrentUserAdmin]
+    () => (firestore ? collectionGroup(firestore, "outgoing_stock") : null),
+    [firestore]
   );
   const { data: stockMovements, isLoading: movementsLoading } =
     useCollection<OutgoingStock>(outgoingStockQuery);
 
   const analyzedProducts = useMemo(() => {
-    if (!products || !stockMovements) return [];
+    // Only perform analysis if the user is an admin and data is available
+    if (!isCurrentUserAdmin || !products || !stockMovements) return [];
 
     return products.map((product) => {
       const movementCount = stockMovements.filter(
@@ -68,7 +69,7 @@ export function AnalysisClient() {
         status,
       };
     });
-  }, [products, stockMovements]);
+  }, [products, stockMovements, isCurrentUserAdmin]);
 
   const isLoading = productsLoading || movementsLoading;
 
