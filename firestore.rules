@@ -1,28 +1,4 @@
 
-/**
- * Core Philosophy: This ruleset enforces a security model where user-specific data is strictly
- * owned, while business-critical data (like products and stock levels) is collaboratively managed
- * by any authenticated user. The primary goal is to ensure that users can only manage their own
- * profiles, but any trusted employee using the app can contribute to managing the product and
- * stock inventory.
- *
- * Data Structure:
- * - /users/{userId}: Contains private user profiles, accessible only by the owner or an admin.
- * - /products/{productId}: A top-level collection for all products in the system.
- * - /products/{productId}/incoming_stock/{...}: Subcollection for incoming stock records.
- * - /products/{productId}/outgoing_stock/{...}: Subcollection for outgoing stock records.
- *
- * Key Security Decisions:
- * - User Isolation: Users can create, read, update, and delete their own /users/{userId} document,
- *   but they cannot see or interact with any other user's document unless they are an admin.
- * - Admin Privileges: Admin users can read, write, and list all user documents and perform
- *   collection group queries on stock movements for dashboard analytics.
- * - Collaborative Inventory: Any user who is signed in is considered a trusted operator. They are
- *   granted read and write access to the global /products collection and all stock subcollections.
- * - Creator-Owned Records: While any signed-in user can read all stock records, write operations
- *   (update, delete) are restricted to the original user who created the record.
- * - No Public Access: Unauthenticated access is denied for the entire database.
- */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -52,21 +28,17 @@ service cloud.firestore {
 
     /**
      * @description Manages user profile documents.
-     * @allow (get) An authenticated user reading their own profile or an Admin reading any profile.
-     * @allow (list) An Admin user listing all user profiles.
-     * @allow (create) An authenticated user creating their own profile document.
-     * @allow (update, delete) An authenticated user modifying their own profile, or an Admin.
+     * @allow (get, write) A user can access their own document, or an admin can access any document.
+     * @allow (list) An Admin user can list all user profiles.
      */
     match /users/{userId} {
-      allow get: if isOwner(userId) || isAdmin();
+      allow get, write: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update, delete: if isOwner(userId) || isAdmin();
     }
 
     /**
      * @description Manages the global product catalog.
-     * @allow (read, list, create, update, delete) Any signed-in user can manage the entire product catalog.
+     * @allow (read, write) Any signed-in user can manage the entire product catalog.
      */
     match /products/{productId} {
       allow read, write: if isSignedIn();
@@ -80,7 +52,7 @@ service cloud.firestore {
       match /incoming_stock/{incomingStockId} {
         allow read, list: if isSignedIn();
         allow create: if isSignedIn() && isCreatingOwnRecord();
-        allow update, delete: if isExistingRecordOwner();
+        allow update, delete: if isExistingRecordOwner() || isAdmin();
       }
 
       /**
@@ -92,7 +64,7 @@ service cloud.firestore {
       match /outgoing_stock/{outgoingStockId} {
         allow read, list: if isSignedIn();
         allow create: if isSignedIn() && isCreatingOwnRecord();
-        allow update, delete: if isExistingRecordOwner();
+        allow update, delete: if isExistingRecordOwner() || isAdmin();
       }
     }
     
