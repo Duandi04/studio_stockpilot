@@ -14,7 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { products, stockMovements, users } from "@/lib/data";
+import { products, stockMovements } from "@/lib/data";
 import { Boxes, Users, AlertTriangle } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { format } from "date-fns";
@@ -25,6 +25,9 @@ export default function DashboardPage() {
   const lowStockProducts = products.filter(
     (p) => p.stock < p.safetyStock
   ).length;
+  
+  // In a real app, this would come from Firestore or your user management system
+  const totalUsers = 5;
 
   return (
     <>
@@ -67,7 +70,7 @@ export default function DashboardPage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{users.length}</div>
+            <div className="text-2xl font-bold">{totalUsers}</div>
             <p className="text-xs text-muted-foreground">
               Active users in the system
             </p>

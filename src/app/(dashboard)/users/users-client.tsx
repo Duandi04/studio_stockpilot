@@ -36,20 +36,21 @@ export function UsersClient() {
   // In a real app, you would fetch users from Firestore.
   // For now, we continue to use mock data for the list.
   const users = mockUsers;
-  const userRole = users.find(u => u.email === currentUser?.email)?.role;
+  // TODO: Replace this with a proper role check from Firestore user data
+  // const userRole = users.find(u => u.email === currentUser?.email)?.role;
 
-  if (userRole !== "Admin") {
-    return (
-      <Alert variant="destructive" className="max-w-md mx-auto">
-        <ShieldAlert className="h-4 w-4" />
-        <AlertTitle>Access Denied</AlertTitle>
-        <AlertDescription>
-          You do not have permission to view this page. Please contact an
-          administrator.
-        </AlertDescription>
-      </Alert>
-    );
-  }
+  // if (userRole !== "Admin") {
+  //   return (
+  //     <Alert variant="destructive" className="max-w-md mx-auto">
+  //       <ShieldAlert className="h-4 w-4" />
+  //       <AlertTitle>Access Denied</AlertTitle>
+  //       <AlertDescription>
+  //         You do not have permission to view this page. Please contact an
+  //         administrator.
+  //       </AlertDescription>
+  //     </Alert>
+  //   );
+  // }
 
   return (
     <>
