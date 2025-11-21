@@ -1,30 +1,26 @@
+
 'use client';
 
 import { PageHeader } from '@/components/page-header';
 import { StockClient } from './stock-client';
 import {
   useCollection,
-  useDoc,
   useFirestore,
   useMemoFirebase,
-  useUser,
 } from '@/firebase';
-import { collection, collectionGroup, orderBy, query, doc } from 'firebase/firestore';
+import { collection, collectionGroup, orderBy, query } from 'firebase/firestore';
 import type { Product, IncomingStock, OutgoingStock, User } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMemo } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ShieldAlert } from 'lucide-react';
 
-export default function StockMovementsPage() {
-  const firestore = useFirestore();
-  const { user: authUser, isUserLoading: isAuthUserLoading } = useUser();
+interface StockMovementsPageProps {
+  currentUser: User | null;
+}
 
-  const currentUserDocRef = useMemoFirebase(
-    () => (firestore && authUser?.uid ? doc(firestore, 'users', authUser.uid) : null),
-    [firestore, authUser]
-  );
-  const { data: currentUser, isLoading: isCurrentUserLoading } = useDoc<User>(currentUserDocRef);
+export default function StockMovementsPage({ currentUser }: StockMovementsPageProps) {
+  const firestore = useFirestore();
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
   
   const productsQuery = useMemoFirebase(
@@ -35,14 +31,14 @@ export default function StockMovementsPage() {
     useCollection<Product>(productsQuery);
 
   const incomingStockQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? collectionGroup(firestore, 'incoming_stock') : null),
+    () => (firestore && isCurrentUserAdmin ? query(collectionGroup(firestore, 'incoming_stock'), orderBy('receivedDate', 'desc')) : null),
     [firestore, isCurrentUserAdmin]
   );
   const { data: incomingStock, isLoading: incomingLoading } =
     useCollection<IncomingStock>(incomingStockQuery);
     
   const outgoingStockQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? collectionGroup(firestore, 'outgoing_stock') : null),
+    () => (firestore && isCurrentUserAdmin ? query(collectionGroup(firestore, 'outgoing_stock'), orderBy('shippedDate', 'desc')) : null),
     [firestore, isCurrentUserAdmin]
   );
   const { data: outgoingStock, isLoading: outgoingLoading } =
@@ -57,9 +53,9 @@ export default function StockMovementsPage() {
     return combined;
   }, [isCurrentUserAdmin, incomingStock, outgoingStock]);
 
-  const isLoading = isAuthUserLoading || isCurrentUserLoading || productsLoading || (isCurrentUserAdmin && (incomingLoading || outgoingLoading));
+  const isLoading = productsLoading || (isCurrentUserAdmin && (incomingLoading || outgoingLoading));
 
-  if (isLoading) {
+  if (isLoading && isCurrentUserAdmin) {
     return (
       <>
         <PageHeader

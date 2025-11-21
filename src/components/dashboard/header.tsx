@@ -6,7 +6,8 @@ import { getAuth, signOut } from 'firebase/auth';
 import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { useUser } from "@/firebase";
+import { User as AuthUser } from 'firebase/auth';
+import type { User } from '@/lib/types';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,8 +20,11 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LogOut } from "lucide-react";
 
-export function Header() {
-  const { user } = useUser();
+interface HeaderProps {
+    currentUser: User | null;
+}
+
+export function Header({ currentUser }: HeaderProps) {
   const router = useRouter();
   const auth = getAuth();
 
@@ -29,9 +33,14 @@ export function Header() {
     router.push('/login');
   };
   
-  const getInitials = (email: string | null | undefined) => {
-    if (!email) return 'U';
-    return email.charAt(0).toUpperCase();
+  const getInitials = () => {
+    if (currentUser?.firstName) {
+        return currentUser.firstName.charAt(0).toUpperCase();
+    }
+    if (currentUser?.email) {
+        return currentUser.email.charAt(0).toUpperCase();
+    }
+    return 'U';
   }
 
   return (
@@ -45,9 +54,9 @@ export function Header() {
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="relative h-8 w-8 rounded-full">
               <Avatar className="h-9 w-9">
-                {user?.photoURL && <AvatarImage src={user.photoURL} alt={user.displayName ?? 'User'} />}
+                {currentUser?.avatar && <AvatarImage src={currentUser.avatar} alt={currentUser.firstName ?? 'User'} />}
                 <AvatarFallback>
-                  {getInitials(user?.email)}
+                  {getInitials()}
                 </AvatarFallback>
               </Avatar>
             </Button>
@@ -55,9 +64,9 @@ export function Header() {
           <DropdownMenuContent className="w-56" align="end" forceMount>
             <DropdownMenuLabel className="font-normal">
               <div className="flex flex-col space-y-1">
-                <p className="text-sm font-medium leading-none">{user?.displayName || 'User'}</p>
+                <p className="text-sm font-medium leading-none">{currentUser?.firstName ? `${currentUser.firstName} ${currentUser.lastName}` : 'User'}</p>
                 <p className="text-xs leading-none text-muted-foreground">
-                  {user?.email}
+                  {currentUser?.email}
                 </p>
               </div>
             </DropdownMenuLabel>

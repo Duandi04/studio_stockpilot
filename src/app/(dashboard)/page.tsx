@@ -24,15 +24,17 @@ import { cn } from '@/lib/utils';
 import { StockMovementsChart } from './stock-movements-chart';
 import {
   useCollection,
-  useDoc,
   useFirestore,
   useMemoFirebase,
-  useUser,
 } from '@/firebase';
-import { collection, limit, orderBy, query, doc, collectionGroup } from 'firebase/firestore';
+import { collection, limit, orderBy, query, collectionGroup } from 'firebase/firestore';
 import type { Product, StockMovement, User } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMemo } from 'react';
+
+interface DashboardPageProps {
+  currentUser: User | null;
+}
 
 function DashboardCard({
   title,
@@ -72,9 +74,9 @@ function DashboardCard({
   );
 }
 
-export default function DashboardPage() {
+export default function DashboardPage({ currentUser }: DashboardPageProps) {
   const firestore = useFirestore();
-  const { user: authUser, isUserLoading: isAuthUserLoading } = useUser();
+  const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
   const productsQuery = useMemoFirebase(
     () => (firestore ? collection(firestore, 'products') : null),
@@ -83,21 +85,12 @@ export default function DashboardPage() {
   const { data: products, isLoading: productsLoading } =
     useCollection<Product>(productsQuery);
 
-  const currentUserDocRef = useMemoFirebase(
-    () => (firestore && authUser?.uid ? doc(firestore, 'users', authUser.uid) : null),
-    [firestore, authUser]
-  );
-  const { data: currentUser, isLoading: isCurrentUserLoading } = useDoc<User>(currentUserDocRef);
-  const isCurrentUserAdmin = currentUser?.role === 'Admin';
-
   const allUsersQuery = useMemoFirebase(
     () => (firestore && isCurrentUserAdmin ? collection(firestore, 'users') : null),
     [firestore, isCurrentUserAdmin]
   );
   const { data: allUsers, isLoading: areAllUsersLoading } = useCollection<User>(allUsersQuery);
 
-  // IMPORTANT: collectionGroup queries are expensive and should be protected by security rules.
-  // We only run these queries if the user is an admin.
   const incomingMovementsQuery = useMemoFirebase(
     () =>
       firestore && isCurrentUserAdmin
@@ -124,7 +117,6 @@ export default function DashboardPage() {
   );
   const { data: outgoingMovements, isLoading: outgoingLoading } = useCollection<StockMovement>(outgoingMovementsQuery);
 
-
   const stockMovements = useMemo(() => {
     if (!isCurrentUserAdmin || !incomingMovements || !outgoingMovements) return [];
     
@@ -139,11 +131,10 @@ export default function DashboardPage() {
 
   }, [isCurrentUserAdmin, incomingMovements, outgoingMovements]);
 
-
   const lowStockProducts =
     products?.filter((p) => p.stockLevel < p.safetyStock).length ?? 0;
 
-  const isLoading = productsLoading || isCurrentUserLoading || (isCurrentUserAdmin && (incomingLoading || outgoingLoading));
+  const isLoading = productsLoading || (isCurrentUserAdmin && (incomingLoading || outgoingLoading || areAllUsersLoading));
 
   return (
     <>
