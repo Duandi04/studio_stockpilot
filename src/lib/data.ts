@@ -1,4 +1,5 @@
-import type { User, Product } from "@/lib/types";
+
+import type { User, Product, StockMovement } from "@/lib/types";
 
 // This file now primarily serves for seeding and providing initial data structures.
 // The main application will fetch data directly from Firestore.
@@ -65,24 +66,37 @@ export const initialProducts: Omit<Product, 'id' | 'imageUrl' | 'imageHint' | 's
     },
 ];
 
+export const getProductStockHistoryCsv = (movements: StockMovement[], productId: string): string => {
+    const headers = 'Date,StockLevel\n';
+    if (!movements) return headers;
 
-export const getProductStockHistoryCsv = (productId: string) => {
-    let csv = 'Date,Open,High,Low,Close,Volume\n';
-    let lastClose = 100; // Placeholder start
+    const productMovements = movements
+        .filter(m => m.productId === productId)
+        .sort((a, b) => (a.date as any).toDate() - (b.date as any).toDate());
 
-    for (let i = 90; i > 0; i--) {
-        const date = new Date();
-        date.setDate(date.getDate() - i);
-        
-        const open = lastClose + (Math.random() - 0.5) * 5;
-        const high = open + Math.random() * 3;
-        const low = open - Math.random() * 3;
-        const close = (high + low) / 2 + (Math.random() - 0.5);
-        const volume = Math.floor(Math.random() * 1000) + 100;
+    let currentStock = 0;
+    const history: { date: string, stockLevel: number }[] = [];
 
-        lastClose = close;
-
-        csv += `${date.toISOString().split('T')[0]},${open.toFixed(2)},${high.toFixed(2)},${low.toFixed(2)},${close.toFixed(2)},${volume}\n`;
+    for (const movement of productMovements) {
+        const movementDate = (movement.date as any).toDate();
+        if (movement.type === 'incoming') {
+            currentStock += movement.quantity;
+        } else {
+            currentStock -= movement.quantity;
+        }
+        history.push({
+            date: movementDate.toISOString().split('T')[0],
+            stockLevel: currentStock,
+        });
     }
-    return csv;
+
+    // To make the chart more readable, we can consolidate movements on the same day.
+    const dailyHistory = history.reduce((acc, record) => {
+        acc[record.date] = record.stockLevel; // Keep the last stock level of the day
+        return acc;
+    }, {} as Record<string, number>);
+
+    const csvRows = Object.entries(dailyHistory).map(([date, stockLevel]) => `${date},${stockLevel}`);
+    
+    return headers + csvRows.join('\n');
 }

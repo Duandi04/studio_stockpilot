@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -24,7 +25,7 @@ import {
   ChartLegend,
   ChartLegendContent,
 } from '@/components/ui/chart';
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis, ResponsiveContainer } from 'recharts';
 import { analyzeStockTrends } from '@/ai/flows/analyze-stock-trends';
 import type { AnalyzeStockTrendsOutput } from '@/ai/flows/analyze-stock-trends';
 import { getProductStockHistoryCsv } from '@/lib/data';
@@ -39,7 +40,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { Product } from '@/lib/types';
+import type { Product, StockMovement } from '@/lib/types';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 const chartConfig = {
@@ -64,37 +65,44 @@ export function ForecastingClient() {
   const { data: products, isLoading: productsLoading } =
     useCollection<Product>(productsQuery);
 
-  const generateChartData = (days: number) => {
-    const data = [];
-    const product = products?.find((p) => p.id === productId);
-    const currentStock = product?.stockLevel ?? 100;
-    
-    // Simple linear projection with some randomness
-    const dailyChange = (product?.stockLevel ?? 100) > (product?.safetyStock ?? 10) ? -2 : 0.5;
+  const stockMovementsQuery = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'stock_movements') : null),
+    [firestore]
+  );
+  const { data: stockMovements, isLoading: movementsLoading } = useCollection<StockMovement>(stockMovementsQuery);
 
-    for (let i = 0; i <= days; i++) {
-      let forecastValue = currentStock + (dailyChange * i) + (Math.random() - 0.5) * 10;
-      data.push({
-        day: `Day ${i}`,
-        forecast: Math.max(0, Math.round(forecastValue)),
-      });
+  const generateChartData = (analysisForecast: string) => {
+    if (!analysisForecast) {
+        setChartData([]);
+        return;
     }
-    setChartData(data);
+     try {
+        const lines = analysisForecast.trim().split('\n').filter(line => line.includes(','));
+        const data = lines.map(line => {
+            const [day, forecast] = line.split(',');
+            return { day: day.trim(), forecast: parseInt(forecast.trim(), 10) || 0 };
+        });
+        setChartData(data);
+    } catch (e) {
+        console.error("Failed to parse forecast data for chart:", e);
+        setChartData([]);
+    }
   };
 
   const handleAnalysis = async () => {
-    if (!productId) return;
+    if (!productId || !stockMovements) return;
     setIsLoading(true);
     setResult(null);
+    setChartData([]);
     try {
-      const stockData = getProductStockHistoryCsv(productId);
+      const stockDataCsv = getProductStockHistoryCsv(stockMovements, productId);
       const res = await analyzeStockTrends({
-        stockData,
-        trendType: 'seasonal',
+        stockData: stockDataCsv,
+        trendType: 'seasonal', // This can be made dynamic if needed
         forecastDays: parseInt(forecastDays, 10),
       });
       setResult(res);
-      generateChartData(parseInt(forecastDays, 10));
+      generateChartData(res.forecast);
     } catch (error) {
       console.error('Analysis failed:', error);
     } finally {
@@ -103,64 +111,81 @@ export function ForecastingClient() {
   };
 
   const handlePrint = () => {
-     const chartComponent = (
-        <ChartContainer config={chartConfig} className="h-[300px] w-full max-w-xl mx-auto">
-            <AreaChart data={chartData} margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={8} />
-                <YAxis />
-                <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-                <ChartLegend content={<ChartLegendContent />} />
-                <defs>
-                    <linearGradient id="fillForecastPrint" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="var(--color-forecast)" stopOpacity={0.8} />
-                        <stop offset="95%" stopColor="var(--color-forecast)" stopOpacity={0.1} />
-                    </linearGradient>
-                </defs>
-                <Area
-                    type="monotone"
-                    dataKey="forecast"
-                    stroke="var(--color-forecast)"
-                    fillOpacity={1}
-                    fill="url(#fillForecastPrint)"
-                    strokeWidth={2}
-                />
-            </AreaChart>
-        </ChartContainer>
+    const chartComponent = (
+        <div style={{ width: '100%', height: '300px' }}>
+            <ResponsiveContainer width="100%" height="100%">
+                 <AreaChart data={chartData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="day" />
+                    <YAxis />
+                    <defs>
+                        <linearGradient id="fillForecastPrint" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8} />
+                            <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0.1} />
+                        </linearGradient>
+                    </defs>
+                    <Area
+                        type="monotone"
+                        dataKey="forecast"
+                        stroke="hsl(var(--primary))"
+                        fillOpacity={1}
+                        fill="url(#fillForecastPrint)"
+                        strokeWidth={2}
+                    />
+                </AreaChart>
+            </ResponsiveContainer>
+        </div>
     );
     
     const chartHtml = renderToStaticMarkup(chartComponent);
     const productName = products?.find((p) => p.id === productId)?.name || 'Selected Product';
+    const globalsCss = Array.from(document.styleSheets).find(s => s.href?.includes('globals.css'))?.href || '';
 
     const printContent = `
-      <h1>AI Forecasting Result</h1>
-      <h2>Product: ${productName}</h2>
-      <hr>
-      <h3>Forecast Visualization</h3>
-      <div style="width:100%; max-width: 600px; margin: auto;">
-        ${chartHtml}
-      </div>
-      <hr>
-      <h3>AI Analysis</h3>
-      <p>${result?.analysis}</p>
-      <h3>Forecast Details</h3>
-      <p>${result?.forecast}</p>
-      <h3>Recommendations</h3>
-      <p>${result?.recommendations}</p>
+      <html>
+        <head>
+          <title>Print Forecast - ${productName}</title>
+          ${globalsCss ? `<link rel="stylesheet" href="${globalsCss}">` : ''}
+          <style>
+            @media print {
+                body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            }
+            body { font-family: sans-serif; padding: 20px; background-color: white; color: black; }
+            h1, h2, h3 { margin-bottom: 0.5em; }
+            hr { margin: 20px 0; border: 0; border-top: 1px solid #ccc; }
+            p { line-height: 1.6; }
+            .recharts-surface { overflow: visible; }
+            .print-card { border: 1px solid #e2e8f0; border-radius: 0.5rem; padding: 1.5rem; margin-bottom: 1.5rem; }
+            .print-card-title { font-size: 1.25rem; font-weight: 600; }
+          </style>
+        </head>
+        <body>
+          <h1>AI Forecasting Result</h1>
+          <h2>Product: ${productName}</h2>
+          <hr />
+          <div class="print-card">
+            <h3 class="print-card-title">Forecast Visualization</h3>
+            ${chartHtml}
+          </div>
+          <div class="print-card">
+            <h3 class="print-card-title">AI Analysis</h3>
+            <p>${result?.analysis}</p>
+          </div>
+           <div class="print-card">
+            <h3 class="print-card-title">Forecast Details</h3>
+            <pre style="white-space: pre-wrap; font-family: monospace;">${result?.forecast}</pre>
+          </div>
+          <div class="print-card">
+            <h3 class="print-card-title">Recommendations</h3>
+            <p>${result?.recommendations}</p>
+          </div>
+        </body>
+      </html>
     `;
     const printWindow = window.open('', '', 'height=800,width=800');
     if (printWindow) {
-      printWindow.document.write('<html><head><title>Print Forecast</title>');
-      const styles = Array.from(document.styleSheets)
-        .map(s => s.href ? `<link rel="stylesheet" href="${s.href}">` : '')
-        .join('');
-      printWindow.document.write(styles);
-      printWindow.document.write('<style>body { font-family: sans-serif; padding: 20px; } svg { max-width: 100%; } .recharts-surface { overflow: visible; } hr { margin: 20px 0; border: 0; border-top: 1px solid #eee; }</style>');
-      printWindow.document.write('</head><body>');
       printWindow.document.write(printContent);
-      printWindow.document.write('</body></html>');
       
-      // Wait for styles to load before printing
       setTimeout(() => {
         printWindow.document.close();
         printWindow.focus();
@@ -169,6 +194,8 @@ export function ForecastingClient() {
       }, 500);
     }
   };
+  
+  const isDataLoading = productsLoading || movementsLoading;
 
   return (
     <div className="space-y-6">
@@ -183,7 +210,7 @@ export function ForecastingClient() {
           <div className="flex flex-col md:flex-row gap-4">
             <div className="flex-1">
               <label className="text-sm font-medium">Product</label>
-              <Select onValueChange={setProductId} disabled={productsLoading}>
+              <Select onValueChange={setProductId} disabled={isDataLoading}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select a product" />
                 </SelectTrigger>
@@ -211,17 +238,17 @@ export function ForecastingClient() {
             </div>
           </div>
         </CardContent>
+        <CardFooter>
+            <Button onClick={handleAnalysis} disabled={!productId || isLoading || isDataLoading}>
+                {isLoading ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                    <BrainCircuit className="mr-2 h-4 w-4" />
+                )}
+                Run AI Analysis
+            </Button>
+        </CardFooter>
       </Card>
-      <div className="text-center">
-        <Button onClick={handleAnalysis} disabled={!productId || isLoading}>
-          {isLoading ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <BrainCircuit className="mr-2 h-4 w-4" />
-          )}
-          Run AI Analysis
-        </Button>
-      </div>
 
       {isLoading && (
         <div className="grid md:grid-cols-2 gap-6">
@@ -272,54 +299,60 @@ export function ForecastingClient() {
                 </CardDescription>
               </CardHeader>
               <CardContent id="forecast-chart-container">
-                <ChartContainer
-                  config={chartConfig}
-                  className="h-[300px] w-full"
-                >
-                  <AreaChart data={chartData} accessibilityLayer>
-                    <CartesianGrid vertical={false} />
-                    <XAxis
-                      dataKey="day"
-                      tickLine={false}
-                      axisLine={false}
-                      tickMargin={8}
-                    />
-                    <YAxis />
-                    <ChartTooltip
-                      cursor={false}
-                      content={<ChartTooltipContent />}
-                    />
-                    <ChartLegend content={<ChartLegendContent />} />
-                    <defs>
-                      <linearGradient
-                        id="fillForecast"
-                        x1="0"
-                        y1="0"
-                        x2="0"
-                        y2="1"
-                      >
-                        <stop
-                          offset="5%"
-                          stopColor="var(--color-forecast)"
-                          stopOpacity={0.8}
+                 {chartData.length > 0 ? (
+                    <ChartContainer
+                    config={chartConfig}
+                    className="h-[300px] w-full"
+                    >
+                    <AreaChart data={chartData} accessibilityLayer>
+                        <CartesianGrid vertical={false} />
+                        <XAxis
+                        dataKey="day"
+                        tickLine={false}
+                        axisLine={false}
+                        tickMargin={8}
                         />
-                        <stop
-                          offset="95%"
-                          stopColor="var(--color-forecast)"
-                          stopOpacity={0.1}
+                        <YAxis />
+                        <ChartTooltip
+                        cursor={false}
+                        content={<ChartTooltipContent />}
                         />
-                      </linearGradient>
-                    </defs>
-                    <Area
-                      type="monotone"
-                      dataKey="forecast"
-                      stroke="var(--color-forecast)"
-                      fillOpacity={1}
-                      fill="url(#fillForecast)"
-                      strokeWidth={2}
-                    />
-                  </AreaChart>
-                </ChartContainer>
+                        <ChartLegend content={<ChartLegendContent />} />
+                        <defs>
+                        <linearGradient
+                            id="fillForecast"
+                            x1="0"
+                            y1="0"
+                            x2="0"
+                            y2="1"
+                        >
+                            <stop
+                            offset="5%"
+                            stopColor="var(--color-forecast)"
+                            stopOpacity={0.8}
+                            />
+                            <stop
+                            offset="95%"
+                            stopColor="var(--color-forecast)"
+                            stopOpacity={0.1}
+                            />
+                        </linearGradient>
+                        </defs>
+                        <Area
+                        type="monotone"
+                        dataKey="forecast"
+                        stroke="var(--color-forecast)"
+                        fillOpacity={1}
+                        fill="url(#fillForecast)"
+                        strokeWidth={2}
+                        />
+                    </AreaChart>
+                    </ChartContainer>
+                 ) : (
+                    <div className="flex h-[300px] items-center justify-center text-muted-foreground">
+                        <p>Could not generate chart from forecast data.</p>
+                    </div>
+                 )}
               </CardContent>
             </Card>
             <div className="space-y-6">
@@ -329,9 +362,14 @@ export function ForecastingClient() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm">{result.analysis}</p>
-                  <p className="text-sm mt-2 text-muted-foreground">
-                    {result.forecast}
-                  </p>
+                  <Card className="mt-4">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-base">Forecast Data</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <pre className="text-sm mt-2 text-muted-foreground bg-secondary/50 p-3 rounded-md max-h-40 overflow-auto">{result.forecast}</pre>
+                    </CardContent>
+                  </Card>
                 </CardContent>
               </Card>
               <Card>

@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -15,7 +16,7 @@ const AnalyzeStockTrendsInputSchema = z.object({
   stockData: z
     .string()
     .describe(
-      'Historical stock data in CSV format, including date, open, high, low, close, and volume columns.'
+      'Historical stock data in CSV format, with "Date" and "StockLevel" columns.'
     ),
   trendType: z
     .string()
@@ -26,15 +27,14 @@ const AnalyzeStockTrendsInputSchema = z.object({
     .number()
     .describe(
       'The number of days to forecast stock availability for, between 7 and 30 days.'
-    )
-    .optional(),
+    ),
 });
 export type AnalyzeStockTrendsInput = z.infer<typeof AnalyzeStockTrendsInputSchema>;
 
 const AnalyzeStockTrendsOutputSchema = z.object({
-  analysis: z.string().describe('The analysis of the stock trends.'),
-  recommendations: z.string().describe('Procurement and inventory management recommendations based on the analysis.'),
-  forecast: z.string().describe('The forecast of stock availability for the next 7-30 days.'),
+  analysis: z.string().describe('A brief, insightful analysis of the stock trends based on the provided data.'),
+  recommendations: z.string().describe('Actionable procurement and inventory management recommendations based on the analysis and forecast.'),
+  forecast: z.string().describe('The forecast of stock availability for the specified number of days, formatted as a string with each day on a new line, like "Day 1, 55".'),
 });
 export type AnalyzeStockTrendsOutput = z.infer<typeof AnalyzeStockTrendsOutputSchema>;
 
@@ -46,9 +46,23 @@ const prompt = ai.definePrompt({
   name: 'analyzeStockTrendsPrompt',
   input: {schema: AnalyzeStockTrendsInputSchema},
   output: {schema: AnalyzeStockTrendsOutputSchema},
-  prompt: `You are an expert stock analyst. Analyze the historical stock data provided and identify {{trendType}} trends and anomalies. Provide procurement and inventory management recommendations. Also, forecast stock availability for the next {{forecastDays}} days.
+  prompt: `You are an expert stock analyst for a manufacturing company. Your task is to analyze historical stock data for a specific product and provide a forecast and recommendations.
 
-Stock Data (CSV):\n{{{stockData}}}`,
+CONTEXT:
+- The data provided is a CSV of daily stock levels for one product.
+- You need to identify the requested trend type: {{trendType}}.
+- You must forecast the stock availability for the next {{forecastDays}} days.
+
+INSTRUCTIONS:
+1.  **Analysis**: Write a short (2-3 sentences) analysis of the stock history, focusing on the "{{trendType}}" trend. Identify any significant patterns or anomalies.
+2.  **Forecast**: Based on the historical data, generate a day-by-day stock level forecast for the next {{forecastDays}} days. The output for the forecast MUST be a string where each line contains the day and the predicted stock level, separated by a comma. Example:
+    Day 1, 105
+    Day 2, 102
+    Day 3, 98
+3.  **Recommendations**: Based on your analysis and forecast, provide 2-3 actionable recommendations for procurement and inventory management. For example, suggest reorder points, bulk purchase opportunities, or strategies to deal with slow-moving stock.
+
+HISTORICAL DATA (CSV):
+{{{stockData}}}`,
 });
 
 const analyzeStockTrendsFlow = ai.defineFlow(

@@ -57,6 +57,7 @@ import {
   ScanLine,
   Printer,
   Loader2,
+  Eye as EyeIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import QRCode from 'qrcode.react';
@@ -77,6 +78,50 @@ const outgoingSchema = z.object({
   batchId: z.string().min(1, 'Product batch is required.'),
   quantity: z.coerce.number().min(1, 'Quantity must be at least 1.'),
 });
+
+function StockMovementDetailsDialog({ movement, products, children }: { movement: StockMovement | null, products: Product[], children: React.ReactNode }) {
+    const [open, setOpen] = useState(false);
+    
+    if (!movement) return null;
+
+    const product = products.find(p => p.id === movement.productId);
+    const movementDate = (movement.date as any)?.toDate ? (movement.date as any).toDate() : new Date();
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Transaction Details</DialogTitle>
+                    <DialogDescription>
+                      Details for transaction ID: {movement.id.substring(0, 8)}...
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="text-sm bg-muted p-4 rounded-md space-y-2">
+                    <p><strong>Product:</strong> {product?.name || 'Unknown'}</p>
+                    <p><strong>Type:</strong> 
+                        <span className={cn('font-semibold ml-2', movement.type === 'incoming' ? 'text-accent' : 'text-destructive')}>
+                            {movement.type.toUpperCase()}
+                        </span>
+                    </p>
+                    <p><strong>Quantity:</strong> {movement.quantity} {product?.unit}</p>
+                    <p><strong>Batch ID:</strong> <span className="font-mono text-xs">{movement.batchId}</span></p>
+                    <p><strong>User ID:</strong> <span className="font-mono text-xs">{movement.userId}</span></p>
+                    <p><strong>Transaction Date:</strong> {format(movementDate, 'PPpp')}</p>
+                </div>
+                <div className="flex justify-center items-center flex-col gap-2 pt-4">
+                    <p className="text-sm font-medium">Batch QR Code</p>
+                    <div className="p-2 bg-white rounded-md inline-block">
+                        <QRCode value={movement.batchId} size={128} />
+                    </div>
+                </div>
+                 <DialogFooter>
+                    <Button variant="outline" onClick={() => setOpen(false)}>Close</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+}
 
 export function StockClient({
   products,
@@ -114,10 +159,14 @@ export function StockClient({
       toast({
         variant: 'destructive',
         title: 'Missing Information',
-        description: 'User or database not available.',
+        description: 'User or database not available. Please try again.',
       });
       return;
     }
+
+    incomingForm.clearErrors();
+    const { isSubmitting } = incomingForm.formState;
+    if (isSubmitting) return;
 
     try {
       const batch = writeBatch(firestore);
@@ -164,10 +213,14 @@ export function StockClient({
       toast({
         variant: 'destructive',
         title: 'Missing Information',
-        description: 'Please fill out all fields.',
+        description: 'User or database not available. Please try again.',
       });
       return;
     }
+    
+    outgoingForm.clearErrors();
+    const { isSubmitting } = outgoingForm.formState;
+    if (isSubmitting) return;
 
     const batchToUpdate = batches.find((b) => b.id === data.batchId);
     
@@ -280,50 +333,7 @@ export function StockClient({
     link.click();
     document.body.removeChild(link);
   };
-
-  const handleViewQr = (movement: StockMovement) => {
-    setSelectedMovement(movement);
-    setIsQrDialogOpen(true);
-  };
-
-  const handlePrintQr = () => {
-    const qrCodeElement = document.getElementById('qr-code-to-print');
-    if (qrCodeElement && selectedMovement) {
-      const product = products.find(
-        (p) => p.id === selectedMovement.productId
-      );
-      const printWindow = window.open('', '', 'height=400,width=400');
-      if (printWindow) {
-        printWindow.document.write('<html><head><title>Print QR Code</title>');
-        printWindow.document.write(
-          '<style>body { text-align: center; font-family: sans-serif; }</style>'
-        );
-        printWindow.document.write('</head><body>');
-        printWindow.document.write(
-          `<h3>${product?.name || 'Transaction'}</h3>`
-        );
-        printWindow.document.write(`<p>Batch ID: ${selectedMovement.batchId}</p>`);
-        printWindow.document.write(qrCodeElement.innerHTML);
-        printWindow.document.write('</body></html>');
-        printWindow.document.close();
-        printWindow.focus();
-        printWindow.print();
-        printWindow.close();
-      }
-    }
-  };
   
-  const getBatchForMovement = (movement: StockMovement | null) => {
-    if (!movement) return null;
-    return batches.find(b => b.id === movement.batchId) || null;
-  }
-  
-  const getExpiryDate = (receivedDate: any) => {
-      const date = receivedDate?.toDate ? receivedDate.toDate() : new Date(receivedDate);
-      return new Date(new Date(date).setFullYear(new Date(date).getFullYear() + 2));
-  }
-
-
   return (
     <>
       <Tabs defaultValue="incoming">
@@ -363,7 +373,7 @@ export function StockClient({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Product</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select a product" />
@@ -432,7 +442,7 @@ export function StockClient({
                       <FormItem>
                         <FormLabel>Product Batch</FormLabel>
                         <div className="flex gap-2">
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Scan QR or select a batch" />
@@ -443,7 +453,7 @@ export function StockClient({
                               const product = products.find(
                                 (p) => p.id === b.productId
                               );
-                              if (b.remainingQuantity <= 0) return null; // Don't show empty batches
+                              if (b.remainingQuantity <= 0) return null;
                               return (
                                 <SelectItem key={b.id} value={b.id}>
                                   {product?.name} - Batch: {b.id.substring(0, 8)}...
@@ -547,14 +557,15 @@ export function StockClient({
                         {timestamp ? format(timestamp, 'PP') : '...'}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleViewQr(movement)}
-                        >
-                          <QrCodeIcon className="h-4 w-4" />
-                          <span className="sr-only">View QR Code</span>
-                        </Button>
+                        <StockMovementDetailsDialog movement={movement} products={products}>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                >
+                                <EyeIcon className="h-4 w-4" />
+                                <span className="sr-only">View Details</span>
+                            </Button>
+                        </StockMovementDetailsDialog>
                       </TableCell>
                     </TableRow>
                   );
@@ -564,87 +575,6 @@ export function StockClient({
           </CardContent>
         </Card>
       </Tabs>
-      <Dialog open={isQrDialogOpen} onOpenChange={setIsQrDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Transaction Details</DialogTitle>
-            <DialogDescription>
-              QR code and details for transaction ID: {selectedMovement?.id.substring(0, 8)}...
-            </DialogDescription>
-          </DialogHeader>
-          {selectedMovement && (
-            <div className="space-y-4 text-center">
-              <div
-                id="qr-code-to-print"
-                className="inline-block p-4 bg-white rounded-lg"
-              >
-                <QRCode value={selectedMovement.batchId} size={192} />
-              </div>
-              <div className="text-sm text-left bg-muted p-4 rounded-md space-y-1">
-                <p>
-                  <strong>Product:</strong>{' '}
-                  {products.find((p) => p.id === selectedMovement.productId)
-                    ?.name}
-                </p>
-                <p>
-                  <strong>Type:</strong>{' '}
-                  <span
-                    className={cn(
-                      'font-semibold',
-                      selectedMovement.type === 'incoming'
-                        ? 'text-accent'
-                        : 'text-destructive'
-                    )}
-                  >
-                    {selectedMovement.type.toUpperCase()}
-                  </span>
-                </p>
-                <p>
-                  <strong>Quantity:</strong> {selectedMovement.quantity}
-                </p>
-                <p>
-                  <strong>Batch ID:</strong>{' '}
-                  <span className="font-mono text-xs">
-                    {selectedMovement.batchId}
-                  </span>
-                </p>
-                 {getBatchForMovement(selectedMovement)?.receivedDate &&
-                  <p>
-                    <strong>Batch Received Date:</strong> {format(getBatchForMovement(selectedMovement)!.receivedDate, 'PP')}
-                  </p>
-                 }
-                 {getBatchForMovement(selectedMovement)?.receivedDate &&
-                  <p>
-                    <strong>Est. Expiry Date:</strong> {format(getExpiryDate(getBatchForMovement(selectedMovement)!.receivedDate), 'PP')}
-                  </p>
-                 }
-                <p>
-                  <strong>User ID:</strong> <span className="font-mono text-xs">{selectedMovement.userId}</span>
-                </p>
-                <p>
-                  <strong>Transaction Date:</strong>{' '}
-                  {format(
-                    (selectedMovement.date as any).toDate(),
-                    'PPpp'
-                  )}
-                </p>
-              </div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setIsQrDialogOpen(false)}
-            >
-              Close
-            </Button>
-            <Button onClick={handlePrintQr}>
-              <Printer className="mr-2 h-4 w-4" />
-              Print QR
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

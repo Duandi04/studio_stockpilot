@@ -1,15 +1,16 @@
+
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth, useFirestore, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, deleteDoc, setDoc } from 'firebase/firestore';
+import { doc, deleteDoc, setDoc, updateDoc } from 'firebase/firestore';
 
-import { MoreHorizontal, PlusCircle, Trash2, Loader2 } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Trash2, Loader2, Pencil, Eye as EyeIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -71,6 +72,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import type { User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 interface UsersClientProps {
   users: User[];
@@ -85,9 +87,13 @@ const userSchema = z.object({
   role: z.enum(['Admin', 'Stock Manager', 'Employee']),
 });
 
-type UserFormData = z.infer<typeof userSchema>;
+const userEditSchema = userSchema.omit({ password: true });
 
-function AddUserForm() {
+type UserFormData = z.infer<typeof userSchema>;
+type UserEditFormData = z.infer<typeof userEditSchema>;
+
+
+function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', user?: User, children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -95,26 +101,44 @@ function AddUserForm() {
   const firestore = useFirestore();
 
   const form = useForm<UserFormData>({
-    resolver: zodResolver(userSchema),
-    defaultValues: {
-      firstName: '',
-      lastName: '',
-      email: '',
-      password: '',
-      role: 'Employee',
-    },
+    resolver: zodResolver(mode === 'add' ? userSchema : userEditSchema),
   });
 
+  useEffect(() => {
+    if (mode === 'edit' && user) {
+        form.reset({
+            firstName: user.firstName,
+            lastName: user.lastName,
+            email: user.email,
+            role: user.role,
+        });
+    } else {
+        form.reset({
+            firstName: '',
+            lastName: '',
+            email: '',
+            password: '',
+            role: 'Employee',
+        });
+    }
+  }, [open, mode, user, form]);
+
   const onSubmit = async (data: UserFormData) => {
+    setIsSubmitting(true);
+    if (mode === 'add') {
+      await handleAddUser(data);
+    } else {
+      await handleEditUser(data as UserEditFormData);
+    }
+    setIsSubmitting(false);
+  };
+  
+  const handleAddUser = async (data: UserFormData) => {
     if (!auth || !firestore) {
       toast({ variant: 'destructive', title: 'Firebase not initialized.' });
       return;
     }
-    setIsSubmitting(true);
     try {
-      // Note: This creates a user on the client. In a production scenario,
-      // this could be exploited. This action should ideally be performed in a secure
-      // backend environment (like a Firebase Function) and called from the client.
       const userCredential = await createUserWithEmailAndPassword(
         auth,
         data.email,
@@ -122,14 +146,13 @@ function AddUserForm() {
       );
       const newUser = userCredential.user;
 
-      // Now, save the user profile data to Firestore
       await setDoc(doc(firestore, 'users', newUser.uid), {
         id: newUser.uid,
         firstName: data.firstName,
         lastName: data.lastName,
         email: data.email,
         role: data.role,
-        avatar: `https://i.pravatar.cc/150?u=${newUser.uid}`, // Placeholder avatar
+        avatar: `https://i.pravatar.cc/150?u=${newUser.uid}`,
       });
 
       toast({
@@ -137,33 +160,43 @@ function AddUserForm() {
         description: `Account for ${data.email} has been successfully created.`,
       });
       setOpen(false);
-      form.reset();
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Error creating user',
         description: error.message,
       });
-    } finally {
-      setIsSubmitting(false);
     }
-  };
+  }
+  
+  const handleEditUser = async (data: UserEditFormData) => {
+    if (!firestore || !user) {
+        toast({ variant: 'destructive', title: 'Error', description: 'User or database not available.' });
+        return;
+    }
+    try {
+        const userDocRef = doc(firestore, 'users', user.id);
+        await updateDoc(userDocRef, {
+            firstName: data.firstName,
+            lastName: data.lastName,
+            role: data.role,
+        });
+        toast({ title: 'User Updated', description: 'User information has been saved.' });
+        setOpen(false);
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
+    }
+  }
+
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" className="h-8 gap-1">
-          <PlusCircle className="h-3.5 w-3.5" />
-          <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-            Add User
-          </span>
-        </Button>
-      </DialogTrigger>
+      <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add New User</DialogTitle>
+          <DialogTitle>{mode === 'add' ? 'Add New User' : 'Edit User'}</DialogTitle>
           <DialogDescription>
-            Create a new user account and assign them a role.
+            {mode === 'add' ? 'Create a new user account and assign them a role.' : `Editing profile for ${user?.email}`}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -203,32 +236,34 @@ function AddUserForm() {
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input type="email" {...field} />
+                    <Input type="email" {...field} readOnly={mode === 'edit'}/>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Password</FormLabel>
-                  <FormControl>
-                    <Input type="password" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {mode === 'add' && (
+                <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Password</FormLabel>
+                    <FormControl>
+                        <Input type="password" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+            )}
             <FormField
               control={form.control}
               name="role"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Role</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Select a role" />
@@ -248,7 +283,7 @@ function AddUserForm() {
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                Create User
+                {mode === 'add' ? 'Create User' : 'Save Changes'}
               </Button>
             </DialogFooter>
           </form>
@@ -256,6 +291,44 @@ function AddUserForm() {
       </DialogContent>
     </Dialog>
   );
+}
+
+function UserDetailsDialog({ user, children }: { user: User | null; children: React.ReactNode }) {
+    const [open, setOpen] = useState(false);
+    
+    if (!user) return null;
+
+    const getInitials = (user: User) => {
+        return (user.firstName?.charAt(0) || '') + (user.lastName?.charAt(0) || '') || user.email.charAt(0).toUpperCase();
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>User Details</DialogTitle>
+                </DialogHeader>
+                <div className="flex flex-col items-center gap-4 pt-4">
+                     <Avatar className="h-24 w-24">
+                        <AvatarImage src={user.avatar} alt={`${user.firstName} ${user.lastName}`} />
+                        <AvatarFallback className="text-3xl">{getInitials(user)}</AvatarFallback>
+                    </Avatar>
+                    <div className="text-center">
+                        <h3 className="text-xl font-semibold">{user.firstName} {user.lastName}</h3>
+                        <p className="text-muted-foreground">{user.email}</p>
+                        <Badge className="mt-2">{user.role}</Badge>
+                    </div>
+                </div>
+                 <div className="text-sm text-muted-foreground space-y-1 mt-4">
+                    <p><strong>User ID:</strong> <span className="font-mono text-xs">{user.id}</span></p>
+                 </div>
+                 <DialogFooter>
+                    <Button variant="outline" onClick={() => setOpen(false)}>Close</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
 }
 
 export function UsersClient({ users, currentUser }: UsersClientProps) {
@@ -278,7 +351,6 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
         });
       })
       .catch((serverError) => {
-        // This is the new, required error handling pattern.
         const permissionError = new FirestorePermissionError({
           path: docRef.path,
           operation: 'delete',
@@ -294,7 +366,14 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
   return (
     <>
       <div className="flex justify-end mb-4">
-        <AddUserForm />
+        <UserForm mode="add">
+           <Button size="sm" className="h-8 gap-1">
+              <PlusCircle className="h-3.5 w-3.5" />
+              <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+                Add User
+              </span>
+            </Button>
+        </UserForm>
       </div>
       <Card>
         <CardHeader>
@@ -322,13 +401,10 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
               {users.map((user) => (
                 <TableRow key={user.id}>
                   <TableCell className="hidden sm:table-cell">
-                    <Image
-                      alt={user.firstName}
-                      className="aspect-square rounded-full object-cover"
-                      height="40"
-                      src={user.avatar || `https://i.pravatar.cc/150?u=${user.id}`}
-                      width="40"
-                    />
+                    <Avatar className="h-10 w-10">
+                        <AvatarImage src={user.avatar || `https://i.pravatar.cc/150?u=${user.id}`} alt={user.firstName} />
+                        <AvatarFallback>{(user.firstName?.charAt(0) || '') + (user.lastName?.charAt(0) || '')}</AvatarFallback>
+                    </Avatar>
                   </TableCell>
                   <TableCell className="font-medium">
                     {user.firstName} {user.lastName}
@@ -362,7 +438,18 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem disabled>Edit</DropdownMenuItem>
+                        <UserDetailsDialog user={user}>
+                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                                <EyeIcon className="mr-2 h-4 w-4" />
+                                View Details
+                            </DropdownMenuItem>
+                        </UserDetailsDialog>
+                        <UserForm mode="edit" user={user}>
+                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                                <Pencil className="mr-2 h-4 w-4" />
+                                Edit
+                            </DropdownMenuItem>
+                        </UserForm>
                         <DropdownMenuItem
                           className="text-destructive"
                           onClick={() => setUserToDelete(user)}

@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -9,6 +10,7 @@ import {
   doc,
   writeBatch,
   serverTimestamp,
+  updateDoc,
 } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
@@ -31,9 +33,10 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { PlusCircle, Sparkles, Loader2 } from 'lucide-react';
+import { PlusCircle, Sparkles, Loader2, Pencil } from 'lucide-react';
 import { generateProductDescription } from '@/ai/flows/generate-product-description';
 import { useToast } from '@/hooks/use-toast';
+import type { Product } from '@/lib/types';
 
 const productSchema = z.object({
   name: z.string().min(1, 'Product name is required.'),
@@ -43,11 +46,22 @@ const productSchema = z.object({
   initialStock: z.coerce.number().min(0).default(0),
   safetyStock: z.coerce.number().min(0).default(5),
   unit: z.string().min(1, 'Unit is required.'),
+  imageUrl: z.string().url().optional(),
 });
 
 type ProductFormData = z.infer<typeof productSchema>;
 
-export function ProductForm() {
+interface ProductFormProps {
+  mode?: 'add' | 'edit';
+  product?: Product;
+  children: React.ReactNode;
+}
+
+export function ProductForm({
+  mode = 'add',
+  product,
+  children,
+}: ProductFormProps) {
   const [open, setOpen] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -57,16 +71,33 @@ export function ProductForm() {
 
   const form = useForm<ProductFormData>({
     resolver: zodResolver(productSchema),
-    defaultValues: {
-      name: '',
-      sku: '',
-      category: '',
-      description: '',
-      initialStock: 0,
-      safetyStock: 5,
-      unit: 'pcs',
-    },
   });
+
+  useEffect(() => {
+    if (mode === 'edit' && product) {
+      form.reset({
+        name: product.name,
+        sku: product.sku,
+        category: product.category,
+        description: '', // Not editing description for now
+        initialStock: product.stockLevel, // Field represents current stock in edit mode
+        safetyStock: product.safetyStock,
+        unit: product.unit,
+        imageUrl: product.imageUrl,
+      });
+    } else {
+      form.reset({
+        name: '',
+        sku: '',
+        category: '',
+        description: '',
+        initialStock: 0,
+        safetyStock: 5,
+        unit: 'pcs',
+        imageUrl: '',
+      });
+    }
+  }, [open, mode, product, form]);
 
   const handleGenerateDescription = async () => {
     const productName = form.getValues('name');
@@ -108,17 +139,27 @@ export function ProductForm() {
       toast({
         variant: 'destructive',
         title: 'Error',
-        description: 'Database connection not found.',
+        description: 'Database connection not found or user not authenticated.',
       });
       return;
     }
     setIsSubmitting(true);
-    try {
+    
+    if (mode === 'add') {
+      await handleAddProduct(data);
+    } else {
+      await handleEditProduct(data);
+    }
+    
+    setIsSubmitting(false);
+  };
+
+  const handleAddProduct = async (data: ProductFormData) => {
+     try {
       const b = writeBatch(firestore);
       const productsRef = collection(firestore, 'products');
       const stockMovementsRef = collection(firestore, 'stock_movements');
       
-      // 1. Create the product document
       const productRef = doc(productsRef);
       const productId = productRef.id;
       b.set(productRef, {
@@ -128,14 +169,13 @@ export function ProductForm() {
         category: data.category,
         unit: data.unit,
         safetyStock: data.safetyStock,
-        stockLevel: data.initialStock, // Set initial stock level
+        stockLevel: data.initialStock,
         imageUrl: `https://picsum.photos/seed/${productId}/400/400`,
         imageHint: data.category.toLowerCase(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
 
-      // 2. If there's initial stock, create an incoming stock movement
       if (data.initialStock > 0) {
         const stockMovementRef = doc(stockMovementsRef);
         b.set(stockMovementRef, {
@@ -144,19 +184,17 @@ export function ProductForm() {
           type: 'incoming',
           quantity: data.initialStock,
           date: serverTimestamp(),
-          userId: auth.currentUser.uid,
-          batchId: stockMovementRef.id, // Use doc ID as the batch ID for this initial batch
+          userId: auth.currentUser!.uid,
+          batchId: stockMovementRef.id,
         });
       }
 
       await b.commit();
-
       toast({
         title: 'Success',
         description: `Product "${data.name}" has been added.`,
       });
       setOpen(false);
-      form.reset();
     } catch (error: any) {
       console.error('Failed to save product:', error);
       toast({
@@ -164,26 +202,48 @@ export function ProductForm() {
         title: 'Error saving product',
         description: error.message,
       });
-    } finally {
-      setIsSubmitting(false);
     }
-  };
+  }
+
+  const handleEditProduct = async (data: ProductFormData) => {
+      if (!product) return;
+      try {
+        const productRef = doc(firestore, 'products', product.id);
+        await updateDoc(productRef, {
+            name: data.name,
+            sku: data.sku,
+            category: data.category,
+            safetyStock: data.safetyStock,
+            unit: data.unit,
+            // Not updating stockLevel directly from here to prevent inconsistencies.
+            // Stock level should only be changed via stock movements.
+            updatedAt: serverTimestamp(),
+        });
+         toast({
+            title: 'Success',
+            description: `Product "${data.name}" has been updated.`,
+        });
+        setOpen(false);
+      } catch (error: any) {
+        console.error('Failed to update product:', error);
+        toast({
+            variant: 'destructive',
+            title: 'Error updating product',
+            description: error.message,
+        });
+      }
+  }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" className="h-8 gap-1">
-          <PlusCircle className="h-3.5 w-3.5" />
-          <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-            New Product
-          </span>
-        </Button>
-      </DialogTrigger>
+      <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-[625px]">
         <DialogHeader>
-          <DialogTitle>Add New Product</DialogTitle>
+          <DialogTitle>{mode === 'add' ? 'Add New Product' : 'Edit Product'}</DialogTitle>
           <DialogDescription>
-            Fill in the details below to add a new product to your inventory.
+            {mode === 'add'
+              ? 'Fill in the details below to add a new product to your inventory.'
+              : `Editing details for ${product?.name}.`}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -227,83 +287,90 @@ export function ProductForm() {
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description</FormLabel>
-                  <FormControl>
-                    <div className="relative">
-                      <Textarea
-                        placeholder="Product description..."
-                        {...field}
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleGenerateDescription}
-                        disabled={
-                          isGenerating ||
-                          !form.watch('name') ||
-                          !form.watch('category')
-                        }
-                        className="absolute bottom-2 right-2"
-                      >
-                        {isGenerating ? (
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        ) : (
-                          <Sparkles className="mr-2 h-4 w-4" />
-                        )}
-                        Generate
-                      </Button>
-                    </div>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-             <div className="grid grid-cols-3 gap-4">
+
+            {mode === 'add' && (
                 <FormField
                     control={form.control}
-                    name="initialStock"
+                    name="description"
                     render={({ field }) => (
                         <FormItem>
-                        <FormLabel>Initial Stock</FormLabel>
+                        <FormLabel>Description</FormLabel>
                         <FormControl>
-                            <Input type="number" {...field} />
+                            <div className="relative">
+                            <Textarea
+                                placeholder="Product description..."
+                                {...field}
+                            />
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={handleGenerateDescription}
+                                disabled={
+                                isGenerating ||
+                                !form.watch('name') ||
+                                !form.watch('category')
+                                }
+                                className="absolute bottom-2 right-2"
+                            >
+                                {isGenerating ? (
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                ) : (
+                                <Sparkles className="mr-2 h-4 w-4" />
+                                )}
+                                Generate
+                            </Button>
+                            </div>
                         </FormControl>
                         <FormMessage />
                         </FormItem>
                     )}
-                    />
-                <FormField
-                    control={form.control}
-                    name="safetyStock"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Safety Stock</FormLabel>
-                        <FormControl>
-                            <Input type="number" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                <FormField
-                    control={form.control}
-                    name="unit"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Unit</FormLabel>
-                        <FormControl>
-                            <Input placeholder="e.g., pcs, kg" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
+                />
+            )}
+            
+            <div className="grid grid-cols-3 gap-4">
+              <FormField
+                control={form.control}
+                name={mode === 'add' ? 'initialStock' : 'safetyStock'}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      {mode === 'add' ? 'Initial Stock' : 'Current Stock'}
+                    </FormLabel>
+                    <FormControl>
+                      <Input type="number" {...field} readOnly={mode === 'edit'} />
+                    </FormControl>
+                    {mode === 'edit' && <p className="text-xs text-muted-foreground pt-1">Stock level is managed via stock movements.</p>}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="safetyStock"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Safety Stock</FormLabel>
+                    <FormControl>
+                      <Input type="number" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="unit"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Unit</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g., pcs, kg" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
 
             <DialogFooter>
@@ -318,7 +385,7 @@ export function ProductForm() {
                 {isSubmitting && (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 )}
-                Save Product
+                {mode === 'add' ? 'Save Product' : 'Save Changes'}
               </Button>
             </DialogFooter>
           </form>

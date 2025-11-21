@@ -10,6 +10,8 @@ import {
   AlertCircle,
   Clock,
   Trash2,
+  Pencil,
+  Eye as EyeIcon,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -26,7 +28,17 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -57,9 +69,67 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UserContext } from '@/context/user-context';
+import { ProductForm } from './product-form';
 
 interface ProductsClientProps {
   products: Product[];
+}
+
+function ProductDetailsDialog({ product, children }: { product: Product | null; children: React.ReactNode }) {
+    const [open, setOpen] = useState(false);
+    if (!product) return null;
+
+    const createdAt = (product as any).createdAt?.toDate();
+    const updatedAt = (product as any).updatedAt?.toDate();
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>{product.name}</DialogTitle>
+                    <DialogDescription>SKU: {product.sku}</DialogDescription>
+                </DialogHeader>
+                <div className="flex justify-center">
+                    <Image
+                        alt={product.name}
+                        className="aspect-square rounded-md object-cover"
+                        height="128"
+                        src={product.imageUrl}
+                        width="128"
+                        data-ai-hint={product.imageHint}
+                    />
+                </div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                    <div className="font-semibold text-muted-foreground">Category</div>
+                    <div><Badge variant="outline">{product.category}</Badge></div>
+                    
+                    <div className="font-semibold text-muted-foreground">Current Stock</div>
+                    <div>{product.stockLevel} {product.unit}</div>
+
+                    <div className="font-semibold text-muted-foreground">Safety Stock</div>
+                    <div>{product.safetyStock} {product.unit}</div>
+
+                    <div className="font-semibold text-muted-foreground">Status</div>
+                    <div>
+                        {product.stockLevel < product.safetyStock ? (
+                            <Badge variant="destructive">Low Stock</Badge>
+                        ) : (
+                            <Badge variant="secondary">In Stock</Badge>
+                        )}
+                    </div>
+                     <div className="font-semibold text-muted-foreground">Created At</div>
+                    <div>{createdAt ? format(createdAt, 'PPpp') : 'N/A'}</div>
+
+                    <div className="font-semibold text-muted-foreground">Last Updated</div>
+                    <div>{updatedAt ? format(updatedAt, 'PPpp') : 'N/A'}</div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setOpen(false)}>Close</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
 }
 
 export function ProductsClient({ products }: ProductsClientProps) {
@@ -87,9 +157,6 @@ export function ProductsClient({ products }: ProductsClientProps) {
     if (!productToDelete || !firestore) return;
 
     try {
-      // In a real app, you would also need a strategy to handle existing stock movements
-      // related to this product, as deleting the product will leave them orphaned.
-      // A soft-delete (marking as 'archived') is often a better approach.
       await deleteDoc(doc(firestore, 'products', productToDelete.id));
       
       toast({
@@ -196,7 +263,19 @@ export function ProductsClient({ products }: ProductsClientProps) {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                <DropdownMenuItem disabled>Edit Product</DropdownMenuItem>
+                                <ProductDetailsDialog product={product}>
+                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                                        <EyeIcon className="mr-2 h-4 w-4"/>
+                                        View Details
+                                    </DropdownMenuItem>
+                                </ProductDetailsDialog>
+                                <DropdownMenuSeparator />
+                                <ProductForm mode="edit" product={product}>
+                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                                        <Pencil className="mr-2 h-4 w-4" />
+                                        Edit Product
+                                    </DropdownMenuItem>
+                                </ProductForm>
                                 <DropdownMenuItem
                                 className="text-destructive"
                                 onClick={() => setProductToDelete(product)}
@@ -265,7 +344,6 @@ function BatchDetailsRow({ product }: { product: Product }) {
     
     const batches = new Map<string, BatchSummary>();
 
-    // Sort movements by date ascending to process them chronologically
     const sortedMovements = [...movements].sort((a,b) => (a.date as any).toDate() - (b.date as any).toDate());
 
     for (const movement of sortedMovements) {
@@ -274,17 +352,29 @@ function BatchDetailsRow({ product }: { product: Product }) {
                 id: movement.batchId,
                 productId: movement.productId,
                 initialQuantity: movement.quantity,
-                remainingQuantity: movement.quantity, // Start with full amount
+                remainingQuantity: movement.quantity,
                 receivedDate: (movement.date as any).toDate(),
             });
         } else if (movement.type === 'outgoing') {
-            const batch = batches.get(movement.batchId);
-            if (batch) {
-                batch.remainingQuantity -= movement.quantity;
+            // Find ALL batches for this product and try to decrement from the oldest one first
+            const productBatches = Array.from(batches.values())
+                .filter(b => b.productId === movement.productId)
+                .sort((a, b) => a.receivedDate.getTime() - b.receivedDate.getTime());
+            
+            let quantityToDecrement = movement.quantity;
+
+            for (const batch of productBatches) {
+                if (quantityToDecrement === 0) break;
+                
+                const batchToUpdate = batches.get(batch.id);
+                if (batchToUpdate && batchToUpdate.remainingQuantity > 0) {
+                    const amountToTake = Math.min(quantityToDecrement, batchToUpdate.remainingQuantity);
+                    batchToUpdate.remainingQuantity -= amountToTake;
+                    quantityToDecrement -= amountToTake;
+                }
             }
         }
     }
-    // Return summaries sorted by most recent receive date
     return Array.from(batches.values()).sort((a,b) => b.receivedDate.getTime() - a.receivedDate.getTime());
 
   }, [movements]);
