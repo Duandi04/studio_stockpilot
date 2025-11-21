@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect } from 'react';
@@ -11,6 +10,7 @@ import { AppSidebar } from '@/components/dashboard/sidebar';
 import { Header } from '@/components/dashboard/header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSessionTimeout } from '@/hooks/use-session-timeout';
+import { UserProvider } from '@/context/user-context';
 
 export default function DashboardLayout({
   children,
@@ -59,7 +59,7 @@ export default function DashboardLayout({
     );
   }
 
-  if (!authUser) {
+  if (!authUser || !currentUser) {
       // The useEffect above will handle the redirection.
       return (
          <div className="flex h-screen w-full items-center justify-center">
@@ -67,21 +67,16 @@ export default function DashboardLayout({
          </div>
       )
   }
-  
-  const childrenWithProps = React.Children.map(children, child => {
-    if (React.isValidElement(child)) {
-      return React.cloneElement(child, { currentUser } as any);
-    }
-    return child;
-  });
 
   return (
-    <SidebarProvider>
-      <AppSidebar currentUser={currentUser} />
-      <SidebarInset>
-        <Header currentUser={currentUser} />
-        <main className="flex-1 p-4 sm:p-6">{childrenWithProps}</main>
-      </SidebarInset>
-    </SidebarProvider>
+    <UserProvider value={{ currentUser }}>
+        <SidebarProvider>
+        <AppSidebar currentUser={currentUser} />
+        <SidebarInset>
+            <Header currentUser={currentUser} />
+            <main className="flex-1 p-4 sm:p-6">{children}</main>
+        </SidebarInset>
+        </SidebarProvider>
+    </UserProvider>
   );
 }

@@ -30,10 +30,17 @@ import {
 import { collection, limit, orderBy, query, collectionGroup } from 'firebase/firestore';
 import type { Product, StockMovement, User } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useMemo } from 'react';
+import { useMemo, useContext } from 'react';
+import { UserContext } from '@/context/user-context';
 
-interface DashboardPageProps {
-  currentUser: User | null;
+
+interface DashboardCardProps {
+  title: string;
+  value: string | number;
+  description: string;
+  icon: React.ElementType;
+  iconClass?: string;
+  isLoading: boolean;
 }
 
 function DashboardCard({
@@ -43,14 +50,7 @@ function DashboardCard({
   icon: Icon,
   iconClass,
   isLoading,
-}: {
-  title: string;
-  value: string | number;
-  description: string;
-  icon: React.ElementType;
-  iconClass?: string;
-  isLoading: boolean;
-}) {
+}: DashboardCardProps) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -74,7 +74,8 @@ function DashboardCard({
   );
 }
 
-export default function DashboardPage({ currentUser }: DashboardPageProps) {
+export default function DashboardPage() {
+  const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
 

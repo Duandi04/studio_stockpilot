@@ -11,15 +11,14 @@ import {
 import { collection, collectionGroup, orderBy, query } from 'firebase/firestore';
 import type { Product, IncomingStock, OutgoingStock, User } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useMemo } from 'react';
+import { useMemo, useContext } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ShieldAlert } from 'lucide-react';
+import { UserContext } from '@/context/user-context';
 
-interface StockMovementsPageProps {
-  currentUser: User | null;
-}
 
-export default function StockMovementsPage({ currentUser }: StockMovementsPageProps) {
+export default function StockMovementsPage() {
+  const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
   

@@ -12,12 +12,12 @@ import type { User } from '@/lib/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ShieldAlert } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useContext } from 'react';
+import { UserContext } from '@/context/user-context';
 
-interface UsersPageProps {
-  currentUser: User | null;
-}
 
-export default function UsersPage({ currentUser }: UsersPageProps) {
+export default function UsersPage() {
+  const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
 

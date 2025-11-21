@@ -2,16 +2,14 @@
 'use client';
 import { PageHeader } from "@/components/page-header";
 import { AnalysisClient } from "./analysis-client";
-import type { User } from '@/lib/types';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ShieldAlert } from "lucide-react";
+import { useContext } from 'react';
+import { UserContext } from '@/context/user-context';
 
 
-interface AnalysisPageProps {
-  currentUser: User | null;
-}
-
-export default function AnalysisPage({ currentUser }: AnalysisPageProps) {
+export default function AnalysisPage() {
+    const { currentUser } = useContext(UserContext);
     const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
     if (!currentUser || !isCurrentUserAdmin) {
