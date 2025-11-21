@@ -1,3 +1,34 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "1",
+      "description": "Industrial Gearbox",
+      "imageUrl": "https://images.unsplash.com/photo-1758140027913-76d2eaf3190b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxpbmR1c3RyaWFsJTIwZ2VhcmJveHxlbnwwfHx8fDE3NjM2NTk0NDB8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "industrial gearbox"
+    },
+    {
+      "id": "2",
+      "description": "Conveyor Belt",
+      "imageUrl": "https://images.unsplash.com/photo-1701328778019-e95dedbf5346?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxjb252ZXlvciUyMGJlbHR8ZW58MHx8fHwxNzYzNjk0MTY2fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "conveyor belt"
+    },
+    {
+      "id": "3",
+      "description": "Safety Goggles",
+      "imageUrl": "https://images.unsplash.com/photo-1701522814811-532e0ce6ef74?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxzYWZldHklMjBnb2dnbGVzfGVufDB8fHx8MTc2MzY2ODQzM3ww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "safety goggles"
+    },
+    {
+      "id": "4",
+      "description": "Hydraulic Fluid Canister",
+      "imageUrl": "https://images.unsplash.com/photo-1628562672072-394ed6a6ff93?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxoeWRyYXVsaWMlMjBmbHVpZHxlbnwwfHx8fDE3NjM2OTQxNjZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "hydraulic fluid"
+    },
+    {
+      "id": "5",
+      "description": "Industrial Control Valve",
+      "imageUrl": "https://images.unsplash.com/photo-1563456020159-b74d67e78c26?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxjb250cm9sJTIwdmFsdmV8ZW58MHx8fHwxNzYzNjc5MzUwfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "control valve"
+    }
+  ]
 }
