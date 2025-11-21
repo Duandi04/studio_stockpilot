@@ -2,13 +2,11 @@ import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
   /* config options here */
-  devServer: {
-    // This is required to allow the Next.js dev server to accept requests from the
-    // Firebase Studio Cloud Workstation environment.
-    allowedDevOrigins: [
-      '6000-firebase-studio-1763693225245.cluster-73qgvk7hjjadkrjeyexca5ivva.cloudworkstations.dev',
-    ],
-  },
+  // This is required to allow the Next.js dev server to accept requests from the
+  // Firebase Studio Cloud Workstation environment.
+  allowedDevOrigins: [
+    '6000-firebase-studio-1763693225245.cluster-73qgvk7hjjadkrjeyexca5ivva.cloudworkstations.dev',
+  ],
   typescript: {
     ignoreBuildErrors: true,
   },
