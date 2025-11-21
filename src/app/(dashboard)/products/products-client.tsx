@@ -9,6 +9,7 @@ import {
   AlertCircle,
   Clock,
   Trash2,
+  Loader2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -45,18 +46,22 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type { Product, IncomingStock } from '@/lib/types';
-import { useFirestore } from '@/firebase';
-import { doc, deleteDoc } from 'firebase/firestore';
+import {
+  useFirestore,
+  useCollection,
+  useMemoFirebase,
+} from '@/firebase';
+import { doc, deleteDoc, collection, query, orderBy } from 'firebase/firestore';
 import { format, differenceInDays } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface ProductsClientProps {
   products: Product[];
-  batches: IncomingStock[];
 }
 
-export function ProductsClient({ products, batches }: ProductsClientProps) {
+export function ProductsClient({ products }: ProductsClientProps) {
   const [expandedProducts, setExpandedProducts] = useState<Set<string>>(
     new Set()
   );
@@ -126,26 +131,24 @@ export function ProductsClient({ products, batches }: ProductsClientProps) {
             <TableBody>
               {products.map((product) => {
                 const isExpanded = expandedProducts.has(product.id);
-                const productBatches = batches.filter(
-                  (b) => b.productId === product.id
-                );
 
                 return (
                   <React.Fragment key={product.id}>
                     <TableRow
                       data-state={isExpanded ? 'open' : 'closed'}
-                      className="cursor-pointer"
-                      onClick={() => toggleProduct(product.id)}
                     >
                       <TableCell>
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                          {productBatches.length > 0 ? (
-                            isExpanded ? (
-                              <ChevronDown className="h-4 w-4" />
-                            ) : (
-                              <ChevronRight className="h-4 w-4" />
-                            )
-                          ) : null}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          onClick={() => toggleProduct(product.id)}
+                        >
+                          {isExpanded ? (
+                            <ChevronDown className="h-4 w-4" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4" />
+                          )}
                         </Button>
                       </TableCell>
                       <TableCell className="hidden sm:table-cell">
@@ -180,7 +183,6 @@ export function ProductsClient({ products, batches }: ProductsClientProps) {
                               aria-haspopup="true"
                               size="icon"
                               variant="ghost"
-                              onClick={(e) => e.stopPropagation()} // Prevent row click
                             >
                               <MoreHorizontal className="h-4 w-4" />
                               <span className="sr-only">Toggle menu</span>
@@ -200,12 +202,7 @@ export function ProductsClient({ products, batches }: ProductsClientProps) {
                         </DropdownMenu>
                       </TableCell>
                     </TableRow>
-                    {isExpanded && productBatches.length > 0 && (
-                      <BatchDetailsRow
-                        product={product}
-                        batches={productBatches}
-                      />
-                    )}
+                    {isExpanded && <BatchDetailsRow product={product} />}
                   </React.Fragment>
                 );
               })}
@@ -240,19 +237,24 @@ export function ProductsClient({ products, batches }: ProductsClientProps) {
   );
 }
 
-function BatchDetailsRow({
-  product,
-  batches,
-}: {
-  product: Product;
-  batches: IncomingStock[];
-}) {
-  // A placeholder for expiry, as the base IncomingStock doesn't have it.
-  // In a real app, you might add this field.
+function BatchDetailsRow({ product }: { product: Product }) {
+  const firestore = useFirestore();
+  const batchesQuery = useMemoFirebase(
+    () =>
+      firestore
+        ? query(
+            collection(firestore, `products/${product.id}/incoming_stock`),
+            orderBy('receivedDate', 'desc')
+          )
+        : null,
+    [firestore, product.id]
+  );
+  const { data: batches, isLoading } = useCollection<IncomingStock>(batchesQuery);
+
   const getExpiryDate = (receivedDate: any) => {
-      const date = receivedDate.toDate ? receivedDate.toDate() : new Date();
-      return new Date(date.setFullYear(date.getFullYear() + 2));
-  }
+    const date = receivedDate?.toDate ? receivedDate.toDate() : new Date();
+    return new Date(date.setFullYear(date.getFullYear() + 2));
+  };
 
   return (
     <TableRow className="bg-muted/50 hover:bg-muted/50">
@@ -261,7 +263,18 @@ function BatchDetailsRow({
           <h4 className="text-sm font-semibold mb-2 ml-2">
             Batches for {product.name}
           </h4>
-          {batches.length > 0 ? (
+          {isLoading && (
+            <div className="space-y-2 p-4">
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-8 w-full" />
+            </div>
+          )}
+          {!isLoading && (!batches || batches.length === 0) ? (
+             <p className="text-sm text-muted-foreground p-4 text-center">
+              No batches found for this product.
+            </p>
+          ) : null}
+          {!isLoading && batches && batches.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -274,9 +287,9 @@ function BatchDetailsRow({
               </TableHeader>
               <TableBody>
                 {batches.map((batch) => {
-                   const receivedDate = (batch.receivedDate as any)?.toDate() || new Date();
-                   const expiryDate = getExpiryDate(batch.receivedDate);
-                   const daysToExpiry = differenceInDays(
+                  const receivedDate = (batch.receivedDate as any)?.toDate() || new Date();
+                  const expiryDate = getExpiryDate(batch.receivedDate);
+                  const daysToExpiry = differenceInDays(
                     expiryDate,
                     new Date()
                   );
@@ -331,11 +344,7 @@ function BatchDetailsRow({
                 })}
               </TableBody>
             </Table>
-          ) : (
-            <p className="text-sm text-muted-foreground p-4 text-center">
-              No batches found for this product.
-            </p>
-          )}
+          ) : null}
         </div>
       </TableCell>
     </TableRow>

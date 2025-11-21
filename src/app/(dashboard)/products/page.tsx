@@ -8,9 +8,8 @@ import {
   useFirestore,
   useMemoFirebase,
 } from '@/firebase';
-import { collection, collectionGroup, query, where } from 'firebase/firestore';
-import type { Product, IncomingStock } from '@/lib/types';
-import { useMemo } from 'react';
+import { collection } from 'firebase/firestore';
+import type { Product } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function ProductsPage() {
@@ -23,17 +22,6 @@ export default function ProductsPage() {
   const { data: products, isLoading: productsLoading } =
     useCollection<Product>(productsQuery);
 
-  const batchesQuery = useMemoFirebase(
-    () => (firestore ? collectionGroup(firestore, 'incoming_stock') : null),
-    [firestore]
-  );
-
-  const { data: batches, isLoading: batchesLoading } =
-    useCollection<IncomingStock>(batchesQuery);
-
-  const isLoading = productsLoading || (products && products.length > 0 && batchesLoading);
-
-
   return (
     <>
       <PageHeader
@@ -42,10 +30,10 @@ export default function ProductsPage() {
       >
         <ProductForm />
       </PageHeader>
-       {isLoading ? (
+       {productsLoading ? (
         <Skeleton className="h-[400px] w-full" />
       ) : (
-        <ProductsClient products={products ?? []} batches={batches ?? []} />
+        <ProductsClient products={products ?? []} />
       )}
     </>
   );
