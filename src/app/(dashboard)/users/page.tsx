@@ -23,8 +23,8 @@ export default function UsersPage() {
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
   const allUsersQuery = useMemoFirebase(
-    () => (firestore ? collection(firestore, 'users') : null),
-    [firestore]
+    () => (firestore && isCurrentUserAdmin ? collection(firestore, 'users') : null),
+    [firestore, isCurrentUserAdmin]
   );
   const { data: allUsers, isLoading: areAllUsersLoading } =
     useCollection<User>(allUsersQuery);
