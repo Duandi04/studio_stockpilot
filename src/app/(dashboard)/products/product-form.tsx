@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PlusCircle, Sparkles, Loader2 } from "lucide-react";
-import { useFlow } from "@genkit-ai/next/client";
+import { useFlow } from "@genkit-ai/next/react";
 import { generateProductDescription } from "@/ai/flows/generate-product-description";
 
 export function ProductForm() {
