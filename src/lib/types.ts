@@ -19,27 +19,21 @@ export type Product = {
   imageHint: string;
 };
 
-// Represents a batch of stock that has come in.
-// This is stored in the `incoming_stock` subcollection.
-export type IncomingStock = {
+export type StockMovement = {
   id: string;
   productId: string;
+  type: 'incoming' | 'outgoing';
   quantity: number;
+  date: Date;
+  userId: string;
+  batchId: string; // Used to link incoming and outgoing transactions for the same batch
+}
+
+// Represents a summary of a batch for UI purposes
+export type BatchSummary = {
+  id: string; // The batchId from StockMovement
+  productId: string;
+  initialQuantity: number;
+  remainingQuantity: number;
   receivedDate: Date;
-  userId: string;
-  qrCode: string;
-}
-
-// Represents a record of stock that has gone out.
-// This is stored in the `outgoing_stock` subcollection.
-export type OutgoingStock = {
-  id: string;
-  productId: string;
-  quantity: number;
-  shippedDate: Date;
-  userId: string;
-  qrCode: string; // This will reference the QR code of the IncomingStock batch
-}
-
-// A generic type for representing any stock movement in the UI
-export type StockMovement = IncomingStock | OutgoingStock;
+};

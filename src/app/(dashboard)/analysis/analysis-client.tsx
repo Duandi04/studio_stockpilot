@@ -19,13 +19,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
-import { collection, collectionGroup } from "firebase/firestore";
-import type { Product, OutgoingStock } from "@/lib/types";
+import { collection } from "firebase/firestore";
+import type { Product, StockMovement } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserContext } from "@/context/user-context";
 
 // Define a simple threshold for classification
-const FAST_MOVING_THRESHOLD = 5; // More than 5 "out" movements
+const FAST_MOVING_THRESHOLD = 5; // More than 5 "outgoing" movements
 
 type ProductWithMovement = Product & {
   movementCount: number;
@@ -44,12 +44,12 @@ export function AnalysisClient() {
   const { data: products, isLoading: productsLoading } =
     useCollection<Product>(productsQuery);
 
-  const outgoingStockQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? collectionGroup(firestore, "outgoing_stock") : null),
+  const stockMovementsQuery = useMemoFirebase(
+    () => (firestore && isCurrentUserAdmin ? collection(firestore, "stock_movements") : null),
     [firestore, isCurrentUserAdmin]
   );
   const { data: stockMovements, isLoading: movementsLoading } =
-    useCollection<OutgoingStock>(outgoingStockQuery);
+    useCollection<StockMovement>(stockMovementsQuery);
 
   const analyzedProducts = useMemo(() => {
     // Only perform analysis if the user is an admin and data is available
@@ -57,7 +57,7 @@ export function AnalysisClient() {
 
     return products.map((product) => {
       const movementCount = stockMovements.filter(
-        (m) => m.productId === product.id
+        (m) => m.productId === product.id && m.type === 'outgoing'
       ).length;
 
       const status =

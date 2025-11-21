@@ -94,16 +94,20 @@ export default function SeederPage() {
 
 
       // --- 2. Seed Products & Stock ---
-      addLog('📦 Seeding products and stock...');
+      addLog('📦 Seeding products and stock movements...');
       const productsSnapshot = await getDocs(collection(firestore, 'products'));
       if (productsSnapshot.empty) {
         const batch = writeBatch(firestore);
+        const stockMovementsRef = collection(firestore, 'stock_movements');
 
         for (const productData of initialProducts) {
           const productRef = doc(collection(firestore, 'products'));
           const productId = productRef.id;
-          const initialStock = Math.floor(Math.random() * 100) + 50; // Start with a good amount
+          const initialStock = Math.floor(Math.random() * 100) + 50;
+          const outgoingQty = Math.floor(initialStock / 4);
+          const finalStock = initialStock - outgoingQty;
 
+          // Create Product
           batch.set(productRef, {
             id: productId,
             name: productData.name,
@@ -111,51 +115,47 @@ export default function SeederPage() {
             category: productData.category,
             safetyStock: productData.safetyStock,
             unit: productData.unit,
-            stockLevel: initialStock, // Set initial stock level
+            stockLevel: finalStock, // Set final stock level
             imageUrl: `https://picsum.photos/seed/${productId}/400/400`,
             imageHint: productData.category.toLowerCase(),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
-          addLog(`📝 Prepared product: ${productData.name}`);
+          addLog(`📝 Prepared product: ${productData.name} with final stock ${finalStock}`);
 
-          // Create initial incoming stock record
-          const incomingStockRef = doc(
-            collection(firestore, `products/${productId}/incoming_stock`)
-          );
+          const batchId = doc(stockMovementsRef).id; // Unique ID for this batch
+
+          // Create Initial Incoming Stock Movement
+          const incomingStockRef = doc(stockMovementsRef);
           batch.set(incomingStockRef, {
             id: incomingStockRef.id,
             productId: productId,
+            type: 'incoming',
             quantity: initialStock,
-            receivedDate: serverTimestamp(),
-            userId: 'system-seed', // Indicates it's a system-generated record
-            qrCode: incomingStockRef.id,
+            date: serverTimestamp(),
+            userId: 'system-seed',
+            batchId: batchId, 
           });
-          addLog(`  -> Logged initial stock of ${initialStock} units.`);
+          addLog(`  -> Logged incoming movement of ${initialStock} units.`);
 
-           // Create a few outgoing stock records for history
-           const outgoingQty = Math.floor(initialStock / 4);
+           // Create a Historical Outgoing Stock Movement
             if (outgoingQty > 0) {
-                const outgoingStockRef = doc(collection(firestore, `products/${productId}/outgoing_stock`));
+                const outgoingStockRef = doc(stockMovementsRef);
                 batch.set(outgoingStockRef, {
                     id: outgoingStockRef.id,
                     productId: productId,
+                    type: 'outgoing',
                     quantity: outgoingQty,
-                    shippedDate: serverTimestamp(),
+                    date: serverTimestamp(),
                     userId: 'system-sale',
-                    qrCode: incomingStockRef.id, 
+                    batchId: batchId, // Reference the same batch
                 });
-
-                // Adjust the main product stock level and the batch level
-                batch.update(productRef, { stockLevel: initialStock - outgoingQty });
-                batch.update(incomingStockRef, { quantity: initialStock - outgoingQty });
-                addLog(`  -> Logged historical sale of ${outgoingQty} units.`);
+                addLog(`  -> Logged outgoing movement of ${outgoingQty} units.`);
             }
-
         }
 
         await batch.commit();
-        addLog('✔️ Product and stock seeding complete.');
+        addLog('✔️ Product and stock movement seeding complete.');
       } else {
         addLog('⏩ Products collection is not empty. Skipping product seeding.');
       }
@@ -192,7 +192,7 @@ export default function SeederPage() {
         <CardHeader>
           <CardTitle>Seed Initial Data</CardTitle>
           <CardDescription>
-            Click the button below to populate the `users`, `products`, and `stock` collections. This process is idempotent and will skip collections that are already populated.
+            Click the button below to populate the `users`, `products`, and `stock_movements` collections. This process is idempotent and will skip collections that are already populated.
           </CardDescription>
         </CardHeader>
         <CardContent className="text-center">

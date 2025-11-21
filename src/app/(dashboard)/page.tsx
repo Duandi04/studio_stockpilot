@@ -27,7 +27,7 @@ import {
   useFirestore,
   useMemoFirebase,
 } from '@/firebase';
-import { collection, limit, orderBy, query, collectionGroup } from 'firebase/firestore';
+import { collection, limit, orderBy, query } from 'firebase/firestore';
 import type { Product, StockMovement, User } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMemo, useContext } from 'react';
@@ -92,50 +92,24 @@ export default function DashboardPage() {
   );
   const { data: allUsers, isLoading: areAllUsersLoading } = useCollection<User>(allUsersQuery);
 
-  const incomingMovementsQuery = useMemoFirebase(
+  const stockMovementsQuery = useMemoFirebase(
     () =>
       firestore && isCurrentUserAdmin
         ? query(
-            collectionGroup(firestore, 'incoming_stock'),
-            orderBy('receivedDate', 'desc'),
+            collection(firestore, 'stock_movements'),
+            orderBy('date', 'desc'),
             limit(5)
           )
         : null,
     [firestore, isCurrentUserAdmin]
   );
-  const { data: incomingMovements, isLoading: incomingLoading } = useCollection<StockMovement>(incomingMovementsQuery);
-
-  const outgoingMovementsQuery = useMemoFirebase(
-    () =>
-      firestore && isCurrentUserAdmin
-        ? query(
-            collectionGroup(firestore, 'outgoing_stock'),
-            orderBy('shippedDate', 'desc'),
-            limit(5)
-          )
-        : null,
-    [firestore, isCurrentUserAdmin]
-  );
-  const { data: outgoingMovements, isLoading: outgoingLoading } = useCollection<StockMovement>(outgoingMovementsQuery);
-
-  const stockMovements = useMemo(() => {
-    if (!incomingMovements || !outgoingMovements) return [];
-    
-    const combined = [
-        ...incomingMovements.map(m => ({ ...m, type: 'in' as const, date: m.receivedDate })),
-        ...outgoingMovements.map(m => ({ ...m, type: 'out' as const, date: m.shippedDate })),
-    ];
-    
-    combined.sort((a, b) => ((b.date as any)?.toDate() ?? new Date(0)) - ((a.date as any)?.toDate() ?? new Date(0)));
-
-    return combined.slice(0, 5);
-
-  }, [incomingMovements, outgoingMovements]);
+  const { data: stockMovements, isLoading: movementsLoading } = useCollection<StockMovement>(stockMovementsQuery);
+  
 
   const lowStockProducts =
     products?.filter((p) => p.stockLevel < p.safetyStock).length ?? 0;
 
-  const isLoading = productsLoading || incomingLoading || outgoingLoading || (isCurrentUserAdmin && areAllUsersLoading);
+  const isLoading = productsLoading || movementsLoading || (isCurrentUserAdmin && areAllUsersLoading);
   const isUserCardLoading = isCurrentUserAdmin && areAllUsersLoading;
 
 
@@ -240,7 +214,7 @@ export default function DashboardPage() {
                           <Badge
                             variant="outline"
                             className={cn(
-                              movement.type === 'in'
+                              movement.type === 'incoming'
                                 ? 'text-accent border-accent'
                                 : 'text-destructive border-destructive'
                             )}

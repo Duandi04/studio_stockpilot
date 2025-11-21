@@ -115,9 +115,11 @@ export function ProductForm() {
     setIsSubmitting(true);
     try {
       const b = writeBatch(firestore);
-
+      const productsRef = collection(firestore, 'products');
+      const stockMovementsRef = collection(firestore, 'stock_movements');
+      
       // 1. Create the product document
-      const productRef = doc(collection(firestore, 'products'));
+      const productRef = doc(productsRef);
       const productId = productRef.id;
       b.set(productRef, {
         id: productId,
@@ -133,16 +135,17 @@ export function ProductForm() {
         updatedAt: serverTimestamp(),
       });
 
-      // 2. If there's initial stock, create an incoming stock record
+      // 2. If there's initial stock, create an incoming stock movement
       if (data.initialStock > 0) {
-        const incomingStockRef = doc(collection(firestore, `products/${productId}/incoming_stock`));
-        b.set(incomingStockRef, {
-          id: incomingStockRef.id,
+        const stockMovementRef = doc(stockMovementsRef);
+        b.set(stockMovementRef, {
+          id: stockMovementRef.id,
           productId: productId,
+          type: 'incoming',
           quantity: data.initialStock,
-          receivedDate: serverTimestamp(),
+          date: serverTimestamp(),
           userId: auth.currentUser.uid,
-          qrCode: incomingStockRef.id, // Use doc ID as QR code content
+          batchId: stockMovementRef.id, // Use doc ID as the batch ID for this initial batch
         });
       }
 

@@ -85,84 +85,51 @@
         "stockLevel"
       ]
     },
-    "IncomingStock": {
+    "StockMovement": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "IncomingStock",
+      "title": "StockMovement",
       "type": "object",
-      "description": "Represents a record of incoming stock.",
+      "description": "Represents a single stock transaction, either incoming or outgoing.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the incoming stock record."
+          "description": "Unique identifier for the stock movement record."
         },
         "productId": {
           "type": "string",
-          "description": "Reference to Product. (Relationship: Product 1:N IncomingStock)"
+          "description": "Reference to the Product involved in the transaction."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["incoming", "outgoing"],
+          "description": "The type of stock movement."
         },
         "quantity": {
           "type": "number",
-          "description": "The quantity of stock received."
+          "description": "The quantity of stock moved."
         },
-        "receivedDate": {
+        "date": {
           "type": "string",
-          "description": "The date the stock was received.",
+          "description": "The timestamp of when the movement occurred.",
           "format": "date-time"
         },
         "userId": {
           "type": "string",
-          "description": "Reference to User. (Relationship: User 1:N IncomingStock). The user who recorded the incoming stock."
+          "description": "Reference to the User who recorded the transaction."
         },
-        "qrCode": {
+        "batchId": {
           "type": "string",
-          "description": "The QR code associated with this incoming stock batch."
+          "description": "Identifier for the batch of stock, linking incoming and outgoing movements."
         }
       },
       "required": [
         "id",
         "productId",
+        "type",
         "quantity",
-        "receivedDate",
-        "userId"
-      ]
-    },
-    "OutgoingStock": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "OutgoingStock",
-      "type": "object",
-      "description": "Represents a record of outgoing stock transactions.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the outgoing stock record."
-        },
-        "productId": {
-          "type": "string",
-          "description": "Reference to Product. (Relationship: Product 1:N OutgoingStock)"
-        },
-        "quantity": {
-          "type": "number",
-          "description": "The quantity of stock shipped."
-        },
-        "shippedDate": {
-          "type": "string",
-          "description": "The date the stock was shipped.",
-          "format": "date-time"
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to User. (Relationship: User 1:N OutgoingStock). The user who recorded the outgoing stock."
-        },
-        "qrCode": {
-          "type": "string",
-          "description": "The QR code scanned for this outgoing stock transaction."
-        }
-      },
-      "required": [
-        "id",
-        "productId",
-        "quantity",
-        "shippedDate",
-        "userId"
+        "date",
+        "userId",
+        "batchId"
       ]
     }
   },
@@ -207,46 +174,22 @@
         }
       },
       {
-        "path": "/products/{productId}/incoming_stock/{incomingStockId}",
+        "path": "/stock_movements/{stockMovementId}",
         "definition": {
-          "entityName": "IncomingStock",
+          "entityName": "StockMovement",
           "schema": {
-            "$ref": "#/backend/entities/IncomingStock"
+            "$ref": "#/backend/entities/StockMovement"
           },
-          "description": "Stores records of incoming stock for a specific product.",
+          "description": "Stores all stock transactions, both incoming and outgoing.",
           "params": [
             {
-              "name": "productId",
-              "description": "The unique identifier of the product."
-            },
-            {
-              "name": "incomingStockId",
-              "description": "The unique identifier of the incoming stock record."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/products/{productId}/outgoing_stock/{outgoingStockId}",
-        "definition": {
-          "entityName": "OutgoingStock",
-          "schema": {
-            "$ref": "#/backend/entities/OutgoingStock"
-          },
-          "description": "Stores records of outgoing stock for a specific product.",
-          "params": [
-            {
-              "name": "productId",
-              "description": "The unique identifier of the product."
-            },
-            {
-              "name": "outgoingStockId",
-              "description": "The unique identifier of the outgoing stock record."
+              "name": "stockMovementId",
+              "description": "The unique identifier of the stock movement."
             }
           ]
         }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to support the StockPilot application's requirements for user management, product and stock control, and QR code integration. The design emphasizes authorization independence, clarity, and predictable security rules. It uses path-based ownership for user data and denormalization of authorization data to prevent reliance on `get()` calls in security rules.\n\n*   **User Management:** User data is stored in `/users/{userId}`, enabling simple ownership-based security rules. Roles are directly stored in each user document, following the DBAC principle.\n*   **Product Management:** Products are stored in the `/products` collection. The `Product` collection does not have user-specific access controls and can be queried globally.\n*   **Stock Management:** Incoming and outgoing stock records are stored within the respective collections `/products/{productId}/incoming_stock/{incomingStockId}` and `/products/{productId}/outgoing_stock/{outgoingStockId}`. The `productId` is embedded within the path to make it easy to retrieve by product.\n\nThis structure achieves **Authorization Independence** by avoiding `get()` calls in security rules. User roles are stored directly in the `/users/{userId}` document. Stock records are associated with a product and user, so authorization can be checked against the user's role and the product's attributes (if needed, these can be denormalized into the stock records themselves).\n\nTo support the required **QAPs (Rules are not Filters)**:\n\n*   The segregation of user data into `/users/{userId}` enables secure `list` operations since each collection has a homogeneous security posture.\n*   Stock records are separated into `incoming_stock` and `outgoing_stock` subcollections. Listing records requires the proper product to exist.\n\nThis structure supports the integrity of ownership, timestamps, and denormalized data by enforcing strict naming conventions and explicit state modeling."
+    "reasoning": "The Firestore data structure is designed to support the StockPilot application's requirements for user management, product, and stock control. The design emphasizes clarity, predictable security rules, and query efficiency by flattening the data model. \n\n*   **User Management:** User data is stored in a top-level `/users` collection, enabling simple ownership-based security rules.\n*   **Product Management:** Products are stored in a top-level `/products` collection. This allows for easy querying and management of the product catalog.\n*   **Stock Management:** All stock transactions are stored in a single, top-level `/stock_movements` collection. Each document represents a single movement (incoming or outgoing), identified by a `type` field. This flattened structure is highly efficient for generating reports, analyzing trends, and displaying transaction history, as it avoids the need for complex collection group queries.\n\nThis structure achieves **Authorization Independence** by avoiding `get()` calls in security rules where possible. User roles are stored directly in each user's document. Stock movements are associated with a product and user, so authorization can be checked against the user's role."
   }
 }

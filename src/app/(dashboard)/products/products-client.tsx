@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useMemo } from 'react';
 import Image from 'next/image';
 import {
   MoreHorizontal,
@@ -10,7 +10,6 @@ import {
   AlertCircle,
   Clock,
   Trash2,
-  Loader2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -46,13 +45,13 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { Product, IncomingStock } from '@/lib/types';
+import type { Product, StockMovement, BatchSummary } from '@/lib/types';
 import {
   useFirestore,
   useCollection,
   useMemoFirebase,
 } from '@/firebase';
-import { doc, deleteDoc, collection, query, orderBy } from 'firebase/firestore';
+import { doc, deleteDoc, collection, query, where, orderBy } from 'firebase/firestore';
 import { format, differenceInDays } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -88,10 +87,11 @@ export function ProductsClient({ products }: ProductsClientProps) {
     if (!productToDelete || !firestore) return;
 
     try {
+      // In a real app, you would also need a strategy to handle existing stock movements
+      // related to this product, as deleting the product will leave them orphaned.
+      // A soft-delete (marking as 'archived') is often a better approach.
       await deleteDoc(doc(firestore, 'products', productToDelete.id));
-      // In a real app, you would also delete subcollections (incoming/outgoing stock)
-      // and potentially associated data in other collections. This can be complex and is
-      // often best handled by a Firebase Function.
+      
       toast({
         title: 'Product Deleted',
         description: `"${productToDelete.name}" has been removed.`,
@@ -247,20 +247,51 @@ export function ProductsClient({ products }: ProductsClientProps) {
 function BatchDetailsRow({ product }: { product: Product }) {
   const firestore = useFirestore();
 
-  const batchesQuery = useMemoFirebase(
+  const movementsQuery = useMemoFirebase(
     () =>
       firestore
         ? query(
-            collection(firestore, `products/${product.id}/incoming_stock`),
-            orderBy('receivedDate', 'desc')
+            collection(firestore, `stock_movements`),
+            where('productId', '==', product.id),
+            orderBy('date', 'desc')
           )
         : null,
     [firestore, product.id]
   );
-  const { data: batches, isLoading } = useCollection<IncomingStock>(batchesQuery);
+  const { data: movements, isLoading } = useCollection<StockMovement>(movementsQuery);
+  
+  const batchSummaries: BatchSummary[] = useMemo(() => {
+    if (!movements) return [];
+    
+    const batches = new Map<string, BatchSummary>();
+
+    // Sort movements by date ascending to process them chronologically
+    const sortedMovements = [...movements].sort((a,b) => (a.date as any).toDate() - (b.date as any).toDate());
+
+    for (const movement of sortedMovements) {
+        if (movement.type === 'incoming') {
+            batches.set(movement.batchId, {
+                id: movement.batchId,
+                productId: movement.productId,
+                initialQuantity: movement.quantity,
+                remainingQuantity: movement.quantity, // Start with full amount
+                receivedDate: (movement.date as any).toDate(),
+            });
+        } else if (movement.type === 'outgoing') {
+            const batch = batches.get(movement.batchId);
+            if (batch) {
+                batch.remainingQuantity -= movement.quantity;
+            }
+        }
+    }
+    // Return summaries sorted by most recent receive date
+    return Array.from(batches.values()).sort((a,b) => b.receivedDate.getTime() - a.receivedDate.getTime());
+
+  }, [movements]);
+
 
   const getExpiryDate = (receivedDate: any) => {
-    const date = receivedDate?.toDate ? receivedDate.toDate() : new Date();
+    const date = receivedDate?.toDate ? receivedDate.toDate() : new Date(receivedDate);
     return new Date(date.setFullYear(date.getFullYear() + 2));
   };
 
@@ -277,25 +308,24 @@ function BatchDetailsRow({ product }: { product: Product }) {
               <Skeleton className="h-8 w-full" />
             </div>
           )}
-          {!isLoading && (!batches || batches.length === 0) ? (
+          {!isLoading && (!batchSummaries || batchSummaries.length === 0) ? (
              <p className="text-sm text-muted-foreground p-4 text-center">
               No batches found for this product.
             </p>
           ) : null}
-          {!isLoading && batches && batches.length > 0 ? (
+          {!isLoading && batchSummaries && batchSummaries.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Batch ID</TableHead>
-                  <TableHead>Quantity</TableHead>
+                  <TableHead>Remaining Qty</TableHead>
                   <TableHead>Received Date</TableHead>
                   <TableHead>Est. Expiry Date</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {batches.map((batch) => {
-                  const receivedDate = (batch.receivedDate as any)?.toDate() || new Date();
+                {batchSummaries.map((batch) => {
                   const expiryDate = getExpiryDate(batch.receivedDate);
                   const daysToExpiry = differenceInDays(
                     expiryDate,
@@ -313,10 +343,10 @@ function BatchDetailsRow({ product }: { product: Product }) {
                         {batch.id.substring(0, 8)}...
                       </TableCell>
                       <TableCell>
-                        {batch.quantity} {product.unit}
+                        {batch.remainingQuantity} / {batch.initialQuantity} {product.unit}
                       </TableCell>
                       <TableCell>
-                        {format(receivedDate, 'PP')}
+                        {format(batch.receivedDate, 'PP')}
                       </TableCell>
                       <TableCell>
                         {format(expiryDate, 'PP')}

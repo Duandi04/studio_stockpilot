@@ -7,29 +7,19 @@ import {
   useCollection,
   useFirestore,
   useMemoFirebase,
-  useUser,
 } from '@/firebase';
-import { collection, collectionGroup, orderBy, query } from 'firebase/firestore';
-import type { Product, IncomingStock, OutgoingStock } from '@/lib/types';
+import { collection, orderBy, query, where } from 'firebase/firestore';
+import type { Product, StockMovement, BatchSummary } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useMemo } from 'react';
+import { useMemo, useContext } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ShieldAlert } from 'lucide-react';
-import { UserProvider } from '@/context/user-context';
-import { useDoc } from '@/firebase/firestore/use-doc';
-import { doc } from 'firebase/firestore';
-import type { User } from '@/lib/types';
+import { UserContext } from '@/context/user-context';
 
 
 export default function StockMovementsPage() {
-  const { user: authUser, isUserLoading: isAuthUserLoading } = useUser();
+  const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
-
-  const currentUserDocRef = useMemoFirebase(
-    () => (firestore && authUser?.uid ? doc(firestore, 'users', authUser.uid) : null),
-    [firestore, authUser]
-  );
-  const { data: currentUser, isLoading: isCurrentUserLoading } = useDoc<User>(currentUserDocRef);
   
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
   
@@ -40,43 +30,56 @@ export default function StockMovementsPage() {
   const { data: products, isLoading: productsLoading } =
     useCollection<Product>(productsQuery);
 
-  const incomingStockQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? query(collectionGroup(firestore, 'incoming_stock'), orderBy('receivedDate', 'desc')) : null),
+  const stockMovementsQuery = useMemoFirebase(
+    () => (firestore && isCurrentUserAdmin ? query(collection(firestore, 'stock_movements'), orderBy('date', 'desc')) : null),
     [firestore, isCurrentUserAdmin]
   );
-  const { data: incomingStock, isLoading: incomingLoading } =
-    useCollection<IncomingStock>(incomingStockQuery);
+  const { data: stockMovements, isLoading: movementsLoading } =
+    useCollection<StockMovement>(stockMovementsQuery);
+
+ const batchSummaries: BatchSummary[] = useMemo(() => {
+    if (!stockMovements) return [];
     
-  const outgoingStockQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? query(collectionGroup(firestore, 'outgoing_stock'), orderBy('shippedDate', 'desc')) : null),
-    [firestore, isCurrentUserAdmin]
-  );
-  const { data: outgoingStock, isLoading: outgoingLoading } =
-    useCollection<OutgoingStock>(outgoingStockQuery);
+    const batches = new Map<string, BatchSummary>();
 
-  const allMovements = useMemo(() => {
-    if (!isCurrentUserAdmin || !incomingStock || !outgoingStock) return [];
-    const incoming = incomingStock?.map(s => ({...s, type: 'in' as const, date: s.receivedDate })) || [];
-    const outgoing = outgoingStock?.map(s => ({...s, type: 'out' as const, date: s.shippedDate })) || [];
-    const combined = [...incoming, ...outgoing];
-    combined.sort((a, b) => ((b.date as any)?.toDate() || 0) - ((a.date as any)?.toDate() || 0));
-    return combined;
-  }, [incomingStock, outgoingStock, isCurrentUserAdmin]);
+    // Sort movements by date ascending to process them chronologically
+    const sortedMovements = [...stockMovements].sort((a,b) => (a.date as any).toDate() - (b.date as any).toDate());
 
-  const isLoading = productsLoading || isAuthUserLoading || isCurrentUserLoading || (isCurrentUserAdmin && (incomingLoading || outgoingLoading));
+    for (const movement of sortedMovements) {
+        if (movement.type === 'incoming') {
+            batches.set(movement.batchId, {
+                id: movement.batchId,
+                productId: movement.productId,
+                initialQuantity: movement.quantity,
+                remainingQuantity: movement.quantity, // Start with full amount
+                receivedDate: (movement.date as any).toDate(),
+            });
+        } else if (movement.type === 'outgoing') {
+            const batch = batches.get(movement.batchId);
+            if (batch) {
+                batch.remainingQuantity -= movement.quantity;
+            }
+        }
+    }
+    // Return summaries sorted by most recent receive date
+    return Array.from(batches.values()).sort((a,b) => b.receivedDate.getTime() - a.receivedDate.getTime());
+
+  }, [stockMovements]);
+
+  const isLoading = productsLoading || (isCurrentUserAdmin && movementsLoading);
   
-  if (isLoading) {
+  if (!currentUser) {
     return (
-      <div className="container mx-auto p-4 sm:p-6">
-        <PageHeader
-          title="Stock Movements"
-          description="Record incoming and outgoing stock batches, and view transaction history."
-        />
-        <Skeleton className="h-[600px] w-full" />
+        <div className="container mx-auto p-4 sm:p-6">
+            <PageHeader
+                title="Stock Movements"
+                description="Record incoming and outgoing stock batches, and view transaction history."
+            />
+            <Skeleton className="h-[600px] w-full" />
       </div>
-    );
+    )
   }
-  
+
   if (!isCurrentUserAdmin) {
     return (
      <div className="container mx-auto p-4 sm:p-6">
@@ -95,19 +98,29 @@ export default function StockMovementsPage() {
    );
  }
 
-  return (
-    <UserProvider value={{currentUser}}>
+  if (isLoading) {
+    return (
       <div className="container mx-auto p-4 sm:p-6">
+        <PageHeader
+          title="Stock Movements"
+          description="Record incoming and outgoing stock batches, and view transaction history."
+        />
+        <Skeleton className="h-[600px] w-full" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto p-4 sm:p-6">
         <PageHeader
             title="Stock Movements"
             description="Record incoming and outgoing stock batches, and view transaction history."
         />
         <StockClient
             products={products ?? []}
-            productBatches={incomingStock ?? []}
-            stockMovements={allMovements}
+            batches={batchSummaries ?? []}
+            stockMovements={stockMovements ?? []}
         />
       </div>
-    </UserProvider>
   );
 }

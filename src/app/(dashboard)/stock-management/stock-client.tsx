@@ -37,13 +37,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
 import { Badge } from '@/components/ui/badge';
-import type { StockMovement, Product, IncomingStock } from '@/lib/types';
+import type { StockMovement, Product, BatchSummary } from '@/lib/types';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -58,24 +53,21 @@ import { QrCode as QrCodeIcon } from '@/components/qr-code';
 import {
   Download,
   ScanLine,
-  FileSpreadsheet,
-  CalendarIcon,
   Printer,
   Loader2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Calendar } from '@/components/ui/calendar';
 import QRCode from 'qrcode.react';
 
 interface StockClientProps {
   products: Product[];
-  productBatches: IncomingStock[];
-  stockMovements: (StockMovement & { type: 'in' | 'out', date: any })[];
+  batches: BatchSummary[];
+  stockMovements: StockMovement[];
 }
 
 export function StockClient({
   products,
-  productBatches,
+  batches,
   stockMovements,
 }: StockClientProps) {
   const { user } = useAuth();
@@ -83,7 +75,7 @@ export function StockClient({
   const { toast } = useToast();
 
   const [selectedMovement, setSelectedMovement] =
-    useState<(StockMovement & { type: 'in' | 'out', date: any }) | null>(null);
+    useState<StockMovement | null>(null);
   const [isQrDialogOpen, setIsQrDialogOpen] = useState(false);
 
   // Incoming state
@@ -117,21 +109,22 @@ export function StockClient({
       const quantity = parseInt(incomingQty, 10);
       
       const productDocRef = doc(firestore, 'products', incomingProduct);
+      const stockMovementsRef = collection(firestore, 'stock_movements');
+      const incomingStockRef = doc(stockMovementsRef);
+      const batchId = incomingStockRef.id; // The new doc ID will be our batch ID
 
-      // Create Incoming Stock Record
-      const incomingStockRef = doc(collection(firestore, `products/${incomingProduct}/incoming_stock`));
-      const qrCodeContent = incomingStockRef.id;
-
+      // Create Incoming Stock Movement
       batch.set(incomingStockRef, {
         id: incomingStockRef.id,
         productId: incomingProduct,
+        type: 'incoming',
         quantity: quantity,
-        receivedDate: serverTimestamp(),
+        date: serverTimestamp(),
         userId: user.uid,
-        qrCode: qrCodeContent,
+        batchId: batchId,
       });
 
-      // Update product stock level
+      // Update product's total stockLevel
       batch.update(productDocRef, {
         stockLevel: increment(quantity),
         updatedAt: serverTimestamp(),
@@ -168,14 +161,14 @@ export function StockClient({
       return;
     }
 
-    const batchToUpdate = productBatches.find((b) => b.id === outgoingBatch);
+    const batchToUpdate = batches.find((b) => b.id === outgoingBatch);
     const quantity = parseInt(outgoingQty, 10);
 
-    if (!batchToUpdate || quantity > batchToUpdate.quantity) {
+    if (!batchToUpdate || quantity > batchToUpdate.remainingQuantity) {
       toast({
         variant: 'destructive',
         title: 'Invalid Quantity',
-        description: 'Outgoing quantity cannot exceed batch stock.',
+        description: 'Outgoing quantity cannot exceed batch remaining stock.',
       });
       return;
     }
@@ -184,22 +177,17 @@ export function StockClient({
     try {
       const b = writeBatch(firestore);
       const productDocRef = doc(firestore, 'products', batchToUpdate.productId);
-      const batchDocRef = doc(firestore, `products/${batchToUpdate.productId}/incoming_stock`, outgoingBatch);
       
-      // Create Outgoing Stock Record
-      const outgoingStockRef = doc(collection(firestore, `products/${batchToUpdate.productId}/outgoing_stock`));
+      // Create Outgoing Stock Movement Record
+      const outgoingStockRef = doc(collection(firestore, 'stock_movements'));
       b.set(outgoingStockRef, {
         id: outgoingStockRef.id,
         productId: batchToUpdate.productId,
+        type: 'outgoing',
         quantity: quantity,
-        shippedDate: serverTimestamp(),
+        date: serverTimestamp(),
         userId: user.uid,
-        qrCode: outgoingBatch, // Reference the incoming batch QR code
-      });
-
-      // Decrement incoming_stock quantity
-      b.update(batchDocRef, {
-        quantity: increment(-quantity)
+        batchId: outgoingBatch, // Reference the original incoming batch
       });
       
       // Update product's total stockLevel
@@ -228,7 +216,7 @@ export function StockClient({
   };
 
   const handleScan = () => {
-    const availableBatches = productBatches.filter(b => b.quantity > 0);
+    const availableBatches = batches.filter(b => b.remainingQuantity > 0);
     if (availableBatches.length === 0) {
       toast({
         variant: 'destructive',
@@ -248,8 +236,7 @@ export function StockClient({
     });
   };
 
-  const handleExport = (format: 'csv' | 'excel') => {
-    // Note: This exports a CSV file for both options, as true .xlsx generation is complex on the client.
+  const handleExport = () => {
     const headers = [
       'ID',
       'Product Name',
@@ -259,13 +246,11 @@ export function StockClient({
       'Unit',
       'User',
       'Date',
-      'QR Code'
+      'Batch ID'
     ];
     const rows = stockMovements.map((movement) => {
       const product = products.find((p) => p.id === movement.productId);
-      const date = movement.date
-        ? (movement.date as any).toDate().toISOString()
-        : new Date().toISOString();
+      const date = (movement.date as any)?.toDate()?.toISOString() || new Date().toISOString();
       return [
         movement.id,
         product?.name,
@@ -275,7 +260,7 @@ export function StockClient({
         product?.unit,
         movement.userId,
         date,
-        movement.qrCode
+        movement.batchId
       ]
         .map((val) => `"${String(val ?? '').replace(/"/g, '""')}"`)
         .join(',');
@@ -296,7 +281,7 @@ export function StockClient({
     document.body.removeChild(link);
   };
 
-  const handleViewQr = (movement: StockMovement & { type: 'in' | 'out', date: any }) => {
+  const handleViewQr = (movement: StockMovement) => {
     setSelectedMovement(movement);
     setIsQrDialogOpen(true);
   };
@@ -317,7 +302,7 @@ export function StockClient({
         printWindow.document.write(
           `<h3>${product?.name || 'Transaction'}</h3>`
         );
-        printWindow.document.write(`<p>ID: ${selectedMovement.qrCode}</p>`);
+        printWindow.document.write(`<p>Batch ID: ${selectedMovement.batchId}</p>`);
         printWindow.document.write(qrCodeElement.innerHTML);
         printWindow.document.write('</body></html>');
         printWindow.document.close();
@@ -330,11 +315,11 @@ export function StockClient({
   
   const getBatchForMovement = (movement: StockMovement | null) => {
     if (!movement) return null;
-    return productBatches.find(b => b.id === movement.qrCode || b.id === movement.id) || null;
+    return batches.find(b => b.id === movement.batchId) || null;
   }
   
   const getExpiryDate = (receivedDate: any) => {
-      const date = receivedDate.toDate ? receivedDate.toDate() : new Date();
+      const date = receivedDate.toDate ? receivedDate.toDate() : new Date(receivedDate);
       // Simple logic: add 2 years for expiry.
       return new Date(new Date(date).setFullYear(new Date(date).getFullYear() + 2));
   }
@@ -353,7 +338,7 @@ export function StockClient({
               size="sm"
               variant="outline"
               className="h-8 gap-1"
-              onClick={() => handleExport('csv')}
+              onClick={handleExport}
             >
               <Download className="h-3.5 w-3.5" />
               <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
@@ -367,7 +352,7 @@ export function StockClient({
             <CardHeader>
               <CardTitle>Record Incoming Stock</CardTitle>
               <CardDescription>
-                Log a new batch of items arriving in your inventory.
+                Log a new batch of items arriving in your inventory. A new batch ID (and QR code) will be generated.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -402,7 +387,7 @@ export function StockClient({
               <div className="flex items-center gap-4 pt-4">
                 <QrCodeIcon className="w-24 h-24 text-muted-foreground" />
                 <p className="text-sm text-muted-foreground">
-                  A unique QR code will be generated for this batch upon saving.
+                  A unique QR code for this batch will be generated upon saving.
                 </p>
               </div>
             </CardContent>
@@ -421,7 +406,7 @@ export function StockClient({
             <CardHeader>
               <CardTitle>Record Outgoing Stock</CardTitle>
               <CardDescription>
-                Log items leaving your inventory. Scan a batch QR code to
+                Log items leaving your inventory. Scan or select a batch to
                 begin.
               </CardDescription>
             </CardHeader>
@@ -434,17 +419,16 @@ export function StockClient({
                       <SelectValue placeholder="Scan QR or select a batch" />
                     </SelectTrigger>
                     <SelectContent>
-                      {productBatches.map((b) => {
+                      {batches.map((b) => {
                         const product = products.find(
                           (p) => p.id === b.productId
                         );
-                        if (b.quantity <= 0) return null; // Don't show empty batches
-                        const receivedDate = (b.receivedDate as any).toDate();
+                        if (b.remainingQuantity <= 0) return null; // Don't show empty batches
                         return (
                           <SelectItem key={b.id} value={b.id}>
                             {product?.name} - Batch: {b.id.substring(0, 8)}...
-                            (Qty: {b.quantity}, Received:{' '}
-                            {format(receivedDate, 'PP')})
+                            (Qty: {b.remainingQuantity}, Received:{' '}
+                            {format(b.receivedDate, 'PP')})
                           </SelectItem>
                         );
                       })}
@@ -514,7 +498,7 @@ export function StockClient({
                         <Badge
                           variant="outline"
                           className={cn(
-                            movement.type === 'in'
+                            movement.type === 'incoming'
                               ? 'text-accent border-accent'
                               : 'text-destructive border-destructive'
                           )}
@@ -564,7 +548,7 @@ export function StockClient({
                 id="qr-code-to-print"
                 className="inline-block p-4 bg-white rounded-lg"
               >
-                <QRCode value={selectedMovement.qrCode} size={192} />
+                <QRCode value={selectedMovement.batchId} size={192} />
               </div>
               <div className="text-sm text-left bg-muted p-4 rounded-md space-y-1">
                 <p>
@@ -577,7 +561,7 @@ export function StockClient({
                   <span
                     className={cn(
                       'font-semibold',
-                      selectedMovement.type === 'in'
+                      selectedMovement.type === 'incoming'
                         ? 'text-accent'
                         : 'text-destructive'
                     )}
@@ -589,26 +573,26 @@ export function StockClient({
                   <strong>Quantity:</strong> {selectedMovement.quantity}
                 </p>
                 <p>
-                  <strong>QR Code Value:</strong>{' '}
+                  <strong>Batch ID:</strong>{' '}
                   <span className="font-mono text-xs">
-                    {selectedMovement.qrCode}
+                    {selectedMovement.batchId}
                   </span>
                 </p>
                  {getBatchForMovement(selectedMovement)?.receivedDate &&
                   <p>
-                    <strong>Production/Received Date:</strong> {format((getBatchForMovement(selectedMovement)?.receivedDate as any).toDate(), 'PP')}
+                    <strong>Batch Received Date:</strong> {format(getBatchForMovement(selectedMovement)!.receivedDate, 'PP')}
                   </p>
                  }
                  {getBatchForMovement(selectedMovement)?.receivedDate &&
                   <p>
-                    <strong>Est. Expiry Date:</strong> {format(getExpiryDate(getBatchForMovement(selectedMovement)?.receivedDate), 'PP')}
+                    <strong>Est. Expiry Date:</strong> {format(getExpiryDate(getBatchForMovement(selectedMovement)!.receivedDate), 'PP')}
                   </p>
                  }
                 <p>
                   <strong>User ID:</strong> <span className="font-mono text-xs">{selectedMovement.userId}</span>
                 </p>
                 <p>
-                  <strong>Date:</strong>{' '}
+                  <strong>Transaction Date:</strong>{' '}
                   {format(
                     (selectedMovement.date as any).toDate(),
                     'PPpp'
