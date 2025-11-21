@@ -124,7 +124,7 @@ export const useFirebase = (): FirebaseServicesAndUser => {
   }
 
   if (!context.areServicesAvailable || !context.firebaseApp || !context.firestore || !context.auth) {
-    throw new Error('Firebase core services not available. Check FirebaseProvider props.');
+    throw new Error('Firebase core services not available. Check that FirebaseClientProvider is wrapping your app.');
   }
 
   return {
@@ -139,19 +139,28 @@ export const useFirebase = (): FirebaseServicesAndUser => {
 
 /** Hook to access Firebase Auth instance. */
 export const useAuth = (): Auth => {
-  const { auth } = useFirebase();
+  const { auth, areServicesAvailable } = useContext(FirebaseContext) ?? {};
+   if (!areServicesAvailable || !auth) {
+    throw new Error('useAuth must be used within a FirebaseProvider and after services are initialized.');
+  }
   return auth;
 };
 
 /** Hook to access Firestore instance. */
 export const useFirestore = (): Firestore => {
-  const { firestore } = useFirebase();
+  const { firestore, areServicesAvailable } = useContext(FirebaseContext) ?? {};
+  if (!areServicesAvailable || !firestore) {
+    throw new Error('useFirestore must be used within a FirebaseProvider and after services are initialized.');
+  }
   return firestore;
 };
 
 /** Hook to access Firebase App instance. */
 export const useFirebaseApp = (): FirebaseApp => {
-  const { firebaseApp } = useFirebase();
+  const { firebaseApp, areServicesAvailable } = useContext(FirebaseContext) ?? {};
+  if (!areServicesAvailable || !firebaseApp) {
+    throw new Error('useFirebaseApp must be used within a FirebaseProvider and after services are initialized.');
+  }
   return firebaseApp;
 };
 
