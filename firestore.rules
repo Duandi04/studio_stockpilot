@@ -78,7 +78,7 @@ service cloud.firestore {
        * @allow (update, delete) The original creator of the record.
        */
       match /incoming_stock/{incomingStockId} {
-        allow get, list: if isSignedIn();
+        allow read, list: if isSignedIn();
         allow create: if isSignedIn() && isCreatingOwnRecord();
         allow update, delete: if isExistingRecordOwner();
       }
@@ -90,7 +90,7 @@ service cloud.firestore {
        * @allow (update, delete) The original creator of the record.
        */
       match /outgoing_stock/{outgoingStockId} {
-        allow get, list: if isSignedIn();
+        allow read, list: if isSignedIn();
         allow create: if isSignedIn() && isCreatingOwnRecord();
         allow update, delete: if isExistingRecordOwner();
       }
@@ -98,13 +98,13 @@ service cloud.firestore {
     
     /**
      * @description Allows Admins to perform collection group queries for dashboard analytics.
-     * @allow (get) An Admin can read from any `incoming_stock` or `outgoing_stock` collection group.
+     * @allow (get, list) An Admin can read from any `incoming_stock` or `outgoing_stock` collection group.
      */
     match /{path=**}/incoming_stock/{docId} {
-      allow get: if isAdmin();
+      allow get, list: if isAdmin();
     }
      match /{path=**}/outgoing_stock/{docId} {
-      allow get: if isAdmin();
+      allow get, list: if isAdmin();
     }
   }
 }
