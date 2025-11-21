@@ -22,13 +22,25 @@ export default function UsersPage() {
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
   const allUsersQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? collection(firestore, 'users') : null),
-    [firestore, isCurrentUserAdmin]
+    () => (firestore && currentUser && isCurrentUserAdmin ? collection(firestore, 'users') : null),
+    [firestore, currentUser, isCurrentUserAdmin]
   );
   const { data: allUsers, isLoading: areAllUsersLoading } =
     useCollection<User>(allUsersQuery);
 
-  if (!currentUser || !isCurrentUserAdmin) {
+  if (!currentUser) {
+      return (
+         <>
+            <PageHeader
+                title="User Management"
+                description="Manage user accounts and their roles in the system."
+            />
+            <Skeleton className="h-[400px] w-full" />
+        </>
+      )
+  }
+
+  if (!isCurrentUserAdmin) {
     return (
       <>
         <PageHeader

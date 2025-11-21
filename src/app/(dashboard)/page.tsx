@@ -87,39 +87,39 @@ export default function DashboardPage() {
     useCollection<Product>(productsQuery);
 
   const allUsersQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? collection(firestore, 'users') : null),
-    [firestore, isCurrentUserAdmin]
+    () => (firestore && currentUser && isCurrentUserAdmin ? collection(firestore, 'users') : null),
+    [firestore, currentUser, isCurrentUserAdmin]
   );
   const { data: allUsers, isLoading: areAllUsersLoading } = useCollection<User>(allUsersQuery);
 
   const incomingMovementsQuery = useMemoFirebase(
     () =>
-      firestore && isCurrentUserAdmin
+      firestore && currentUser && isCurrentUserAdmin
         ? query(
             collectionGroup(firestore, 'incoming_stock'),
             orderBy('receivedDate', 'desc'),
             limit(5)
           )
         : null,
-    [firestore, isCurrentUserAdmin]
+    [firestore, currentUser, isCurrentUserAdmin]
   );
   const { data: incomingMovements, isLoading: incomingLoading } = useCollection<StockMovement>(incomingMovementsQuery);
 
   const outgoingMovementsQuery = useMemoFirebase(
     () =>
-      firestore && isCurrentUserAdmin
+      firestore && currentUser && isCurrentUserAdmin
         ? query(
             collectionGroup(firestore, 'outgoing_stock'),
             orderBy('shippedDate', 'desc'),
             limit(5)
           )
         : null,
-    [firestore, isCurrentUserAdmin]
+    [firestore, currentUser, isCurrentUserAdmin]
   );
   const { data: outgoingMovements, isLoading: outgoingLoading } = useCollection<StockMovement>(outgoingMovementsQuery);
 
   const stockMovements = useMemo(() => {
-    if (!isCurrentUserAdmin || !incomingMovements || !outgoingMovements) return [];
+    if (!currentUser || !isCurrentUserAdmin || !incomingMovements || !outgoingMovements) return [];
     
     const combined = [
         ...incomingMovements.map(m => ({ ...m, type: 'in' as const, date: m.receivedDate })),
@@ -130,12 +130,13 @@ export default function DashboardPage() {
 
     return combined.slice(0, 5);
 
-  }, [isCurrentUserAdmin, incomingMovements, outgoingMovements]);
+  }, [currentUser, isCurrentUserAdmin, incomingMovements, outgoingMovements]);
 
   const lowStockProducts =
     products?.filter((p) => p.stockLevel < p.safetyStock).length ?? 0;
 
   const isLoading = productsLoading || (isCurrentUserAdmin && (incomingLoading || outgoingLoading || areAllUsersLoading));
+  const isUserCardLoading = !currentUser || (isCurrentUserAdmin && areAllUsersLoading);
 
   return (
     <>
@@ -164,7 +165,7 @@ export default function DashboardPage() {
           value={isCurrentUserAdmin && allUsers ? allUsers.length : 'N/A'}
           description={isCurrentUserAdmin ? "Active users in the system" : "Admin view only"}
           icon={Users}
-          isLoading={isCurrentUserAdmin ? areAllUsersLoading : false}
+          isLoading={isUserCardLoading}
         />
       </div>
       <div className="grid gap-4 mt-6 md:grid-cols-2 lg:grid-cols-7">

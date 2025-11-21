@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useContext } from "react";
 import Image from "next/image";
 import {
   Card,
@@ -20,8 +20,9 @@ import {
 } from "@/components/ui/table";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { collection, collectionGroup } from "firebase/firestore";
-import type { Product, OutgoingStock, User } from "@/lib/types";
+import type { Product, OutgoingStock } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
+import { UserContext } from "@/context/user-context";
 
 // Define a simple threshold for classification
 const FAST_MOVING_THRESHOLD = 5; // More than 5 "out" movements
@@ -31,11 +32,8 @@ type ProductWithMovement = Product & {
   status: "Fast-Moving" | "Slow-Moving";
 };
 
-interface AnalysisClientProps {
-    currentUser: User | null;
-}
-
-export function AnalysisClient({ currentUser }: AnalysisClientProps) {
+export function AnalysisClient() {
+  const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
@@ -47,8 +45,8 @@ export function AnalysisClient({ currentUser }: AnalysisClientProps) {
     useCollection<Product>(productsQuery);
 
   const outgoingStockQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? collectionGroup(firestore, "outgoing_stock") : null),
-    [firestore, isCurrentUserAdmin]
+    () => (firestore && currentUser && isCurrentUserAdmin ? collectionGroup(firestore, "outgoing_stock") : null),
+    [firestore, currentUser, isCurrentUserAdmin]
   );
   const { data: stockMovements, isLoading: movementsLoading } =
     useCollection<OutgoingStock>(outgoingStockQuery);

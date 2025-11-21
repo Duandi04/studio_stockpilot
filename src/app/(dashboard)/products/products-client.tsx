@@ -1,6 +1,7 @@
+
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useContext } from 'react';
 import Image from 'next/image';
 import {
   MoreHorizontal,
@@ -56,6 +57,7 @@ import { format, differenceInDays } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+import { UserContext } from '@/context/user-context';
 
 interface ProductsClientProps {
   products: Product[];
@@ -68,6 +70,9 @@ export function ProductsClient({ products }: ProductsClientProps) {
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const firestore = useFirestore();
   const { toast } = useToast();
+  const { currentUser } = useContext(UserContext);
+  const isCurrentUserAdmin = currentUser?.role === 'Admin';
+
 
   const toggleProduct = (productId: string) => {
     const newSet = new Set(expandedProducts);
@@ -177,29 +182,31 @@ export function ProductsClient({ products }: ProductsClientProps) {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              aria-haspopup="true"
-                              size="icon"
-                              variant="ghost"
-                            >
-                              <MoreHorizontal className="h-4 w-4" />
-                              <span className="sr-only">Toggle menu</span>
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem disabled>Edit Product</DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="text-destructive"
-                              onClick={() => setProductToDelete(product)}
-                            >
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              Delete Product
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                         {isCurrentUserAdmin && (
+                            <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button
+                                aria-haspopup="true"
+                                size="icon"
+                                variant="ghost"
+                                >
+                                <MoreHorizontal className="h-4 w-4" />
+                                <span className="sr-only">Toggle menu</span>
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                <DropdownMenuItem disabled>Edit Product</DropdownMenuItem>
+                                <DropdownMenuItem
+                                className="text-destructive"
+                                onClick={() => setProductToDelete(product)}
+                                >
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Delete Product
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                            </DropdownMenu>
+                         )}
                       </TableCell>
                     </TableRow>
                     {isExpanded && <BatchDetailsRow product={product} />}
