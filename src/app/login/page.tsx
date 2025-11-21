@@ -92,18 +92,23 @@ export default function LoginPage() {
           // In a real app, you might use a server-side function to check.
           // Here, we create if we get a "user not found" error on a dummy sign-in attempt.
           await signInWithEmailAndPassword(auth, user.email, `dummy-password-for-check-${Date.now()}`);
-          console.log(`User ${user.email} already exists.`);
         } catch (error) {
           const firebaseError = error as FirebaseError;
-          if (firebaseError.code === 'auth/user-not-found' || firebaseError.code === 'auth/invalid-credential') {
+          // Only attempt to create the user if they are truly not found.
+          // Other errors (like 'invalid-credential') mean the user exists.
+          if (firebaseError.code === 'auth/user-not-found') {
             try {
               await createUserWithEmailAndPassword(auth, user.email, MOCK_PASSWORD);
               console.log(`Successfully created user: ${user.email}`);
             } catch (creationError) {
               const creationFirebaseError = creationError as FirebaseError;
-              console.error(`Failed to create user ${user.email}:`, creationFirebaseError.message);
+              // This might happen in a race condition, but it's safe to ignore.
+              if (creationFirebaseError.code !== 'auth/email-already-in-use') {
+                console.error(`Failed to create user ${user.email}:`, creationFirebaseError.message);
+              }
             }
-          } else {
+          } else if (firebaseError.code !== 'auth/invalid-credential') {
+            // Log other unexpected errors during the check.
              console.error(`Error checking user ${user.email}:`, firebaseError.message);
           }
         }
@@ -115,13 +120,24 @@ export default function LoginPage() {
       setIsSeeding(false);
     };
 
-    seedUsers();
+    if (auth) {
+      seedUsers();
+    }
   }, [auth]);
 
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    if (!auth) {
+        toast({
+            variant: "destructive",
+            title: "Auth not ready",
+            description: "Firebase auth is not available, please try again."
+        });
+        setIsLoading(false);
+        return;
+    }
     try {
       await signInWithEmailAndPassword(auth, email, password);
       router.push('/');
@@ -144,6 +160,14 @@ export default function LoginPage() {
         description: 'Please enter your email to reset your password.',
       });
       return;
+    }
+    if (!auth) {
+         toast({
+            variant: "destructive",
+            title: "Auth not ready",
+            description: "Firebase auth is not available, please try again."
+        });
+        return;
     }
     try {
       await sendPasswordResetEmail(auth, email);
