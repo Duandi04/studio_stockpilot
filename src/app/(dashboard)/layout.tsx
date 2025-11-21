@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect } from 'react';
@@ -35,7 +36,7 @@ export default function DashboardLayout({
     }
   }, [authUser, isAuthUserLoading, router]);
 
-  const isStillLoading = isAuthUserLoading || isCurrentUserLoading;
+  const isStillLoading = isAuthUserLoading || isCurrentUserLoading || !currentUser;
 
   if (isStillLoading) {
     return (
@@ -59,13 +60,11 @@ export default function DashboardLayout({
     );
   }
 
+  // At this point, authUser and currentUser are guaranteed to be non-null
+  // The useEffect above will handle the redirection for unauthenticated users.
+  // The loading skeleton handles the case where data is still being fetched.
   if (!authUser || !currentUser) {
-      // The useEffect above will handle the redirection.
-      return (
-         <div className="flex h-screen w-full items-center justify-center">
-            <Skeleton className="h-32 w-full max-w-md" />
-         </div>
-      )
+      return null; // or a minimal loading state, though redirection should handle this.
   }
 
   return (

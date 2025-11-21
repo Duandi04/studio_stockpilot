@@ -20,6 +20,8 @@ import { UserContext } from '@/context/user-context';
 export default function StockMovementsPage() {
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
+  
+  // currentUser is guaranteed to be loaded by the layout
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
   
   const productsQuery = useMemoFirebase(
@@ -30,42 +32,30 @@ export default function StockMovementsPage() {
     useCollection<Product>(productsQuery);
 
   const incomingStockQuery = useMemoFirebase(
-    () => (firestore && currentUser && isCurrentUserAdmin ? query(collectionGroup(firestore, 'incoming_stock'), orderBy('receivedDate', 'desc')) : null),
-    [firestore, currentUser, isCurrentUserAdmin]
+    () => (firestore && isCurrentUserAdmin ? query(collectionGroup(firestore, 'incoming_stock'), orderBy('receivedDate', 'desc')) : null),
+    [firestore, isCurrentUserAdmin]
   );
   const { data: incomingStock, isLoading: incomingLoading } =
     useCollection<IncomingStock>(incomingStockQuery);
     
   const outgoingStockQuery = useMemoFirebase(
-    () => (firestore && currentUser && isCurrentUserAdmin ? query(collectionGroup(firestore, 'outgoing_stock'), orderBy('shippedDate', 'desc')) : null),
-    [firestore, currentUser, isCurrentUserAdmin]
+    () => (firestore && isCurrentUserAdmin ? query(collectionGroup(firestore, 'outgoing_stock'), orderBy('shippedDate', 'desc')) : null),
+    [firestore, isCurrentUserAdmin]
   );
   const { data: outgoingStock, isLoading: outgoingLoading } =
     useCollection<OutgoingStock>(outgoingStockQuery);
 
   const allMovements = useMemo(() => {
-    if (!currentUser || !isCurrentUserAdmin || !incomingStock || !outgoingStock) return [];
+    if (!isCurrentUserAdmin || !incomingStock || !outgoingStock) return [];
     const incoming = incomingStock?.map(s => ({...s, type: 'in' as const, date: s.receivedDate })) || [];
     const outgoing = outgoingStock?.map(s => ({...s, type: 'out' as const, date: s.shippedDate })) || [];
     const combined = [...incoming, ...outgoing];
     combined.sort((a, b) => ((b.date as any)?.toDate() || 0) - ((a.date as any)?.toDate() || 0));
     return combined;
-  }, [currentUser, isCurrentUserAdmin, incomingStock, outgoingStock]);
+  }, [isCurrentUserAdmin, incomingStock, outgoingStock]);
 
   const isLoading = productsLoading || (isCurrentUserAdmin && (incomingLoading || outgoingLoading));
   
-   if (!currentUser) {
-     return (
-        <>
-            <PageHeader
-                title="Stock Movements"
-                description="Record incoming and outgoing stock batches, and view transaction history."
-            />
-            <Skeleton className="h-[600px] w-full" />
-        </>
-     )
-   }
-
   if (!isCurrentUserAdmin) {
     return (
      <>

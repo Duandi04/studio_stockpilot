@@ -19,26 +19,16 @@ import { UserContext } from '@/context/user-context';
 export default function UsersPage() {
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
+  
+  // currentUser is guaranteed to be non-null by the layout
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
   const allUsersQuery = useMemoFirebase(
-    () => (firestore && currentUser && isCurrentUserAdmin ? collection(firestore, 'users') : null),
-    [firestore, currentUser, isCurrentUserAdmin]
+    () => (firestore && isCurrentUserAdmin ? collection(firestore, 'users') : null),
+    [firestore, isCurrentUserAdmin]
   );
   const { data: allUsers, isLoading: areAllUsersLoading } =
     useCollection<User>(allUsersQuery);
-
-  if (!currentUser) {
-      return (
-         <>
-            <PageHeader
-                title="User Management"
-                description="Manage user accounts and their roles in the system."
-            />
-            <Skeleton className="h-[400px] w-full" />
-        </>
-      )
-  }
 
   if (!isCurrentUserAdmin) {
     return (
@@ -73,7 +63,7 @@ export default function UsersPage() {
           <Skeleton className="h-[300px] w-full" />
         </>
       ) : (
-        <UsersClient users={allUsers ?? []} currentUser={currentUser} />
+        <UsersClient users={allUsers ?? []} currentUser={currentUser!} />
       )}
     </>
   );

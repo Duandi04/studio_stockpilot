@@ -6,27 +6,14 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ShieldAlert } from "lucide-react";
 import { useContext } from 'react';
 import { UserContext } from '@/context/user-context';
+import { Skeleton } from '@/components/ui/skeleton';
 
 
 export default function AnalysisPage() {
     const { currentUser } = useContext(UserContext);
-    const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
-    if (!currentUser) {
-        // Still loading or no user, can show a skeleton or loading indicator
-        return (
-             <>
-                <PageHeader
-                    title="Stock Analysis"
-                    description="Analyze product performance to identify fast and slow-moving items."
-                />
-                 <div className="grid md:grid-cols-2 gap-6">
-                    <Skeleton className="h-60 w-full" />
-                    <Skeleton className="h-60 w-full" />
-                </div>
-            </>
-        )
-    }
+    // currentUser is guaranteed to be loaded by the layout
+    const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
     if (!isCurrentUserAdmin) {
         return (

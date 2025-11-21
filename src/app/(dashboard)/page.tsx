@@ -87,39 +87,39 @@ export default function DashboardPage() {
     useCollection<Product>(productsQuery);
 
   const allUsersQuery = useMemoFirebase(
-    () => (firestore && currentUser && isCurrentUserAdmin ? collection(firestore, 'users') : null),
-    [firestore, currentUser, isCurrentUserAdmin]
+    () => (firestore && isCurrentUserAdmin ? collection(firestore, 'users') : null),
+    [firestore, isCurrentUserAdmin]
   );
   const { data: allUsers, isLoading: areAllUsersLoading } = useCollection<User>(allUsersQuery);
 
   const incomingMovementsQuery = useMemoFirebase(
     () =>
-      firestore && currentUser && isCurrentUserAdmin
+      firestore && isCurrentUserAdmin
         ? query(
             collectionGroup(firestore, 'incoming_stock'),
             orderBy('receivedDate', 'desc'),
             limit(5)
           )
         : null,
-    [firestore, currentUser, isCurrentUserAdmin]
+    [firestore, isCurrentUserAdmin]
   );
   const { data: incomingMovements, isLoading: incomingLoading } = useCollection<StockMovement>(incomingMovementsQuery);
 
   const outgoingMovementsQuery = useMemoFirebase(
     () =>
-      firestore && currentUser && isCurrentUserAdmin
+      firestore && isCurrentUserAdmin
         ? query(
             collectionGroup(firestore, 'outgoing_stock'),
             orderBy('shippedDate', 'desc'),
             limit(5)
           )
         : null,
-    [firestore, currentUser, isCurrentUserAdmin]
+    [firestore, isCurrentUserAdmin]
   );
   const { data: outgoingMovements, isLoading: outgoingLoading } = useCollection<StockMovement>(outgoingMovementsQuery);
 
   const stockMovements = useMemo(() => {
-    if (!currentUser || !isCurrentUserAdmin || !incomingMovements || !outgoingMovements) return [];
+    if (!isCurrentUserAdmin || !incomingMovements || !outgoingMovements) return [];
     
     const combined = [
         ...incomingMovements.map(m => ({ ...m, type: 'in' as const, date: m.receivedDate })),
@@ -130,13 +130,13 @@ export default function DashboardPage() {
 
     return combined.slice(0, 5);
 
-  }, [currentUser, isCurrentUserAdmin, incomingMovements, outgoingMovements]);
+  }, [isCurrentUserAdmin, incomingMovements, outgoingMovements]);
 
   const lowStockProducts =
     products?.filter((p) => p.stockLevel < p.safetyStock).length ?? 0;
 
   const isLoading = productsLoading || (isCurrentUserAdmin && (incomingLoading || outgoingLoading || areAllUsersLoading));
-  const isUserCardLoading = !currentUser || (isCurrentUserAdmin && areAllUsersLoading);
+  const isUserCardLoading = isCurrentUserAdmin && areAllUsersLoading;
 
   return (
     <>
