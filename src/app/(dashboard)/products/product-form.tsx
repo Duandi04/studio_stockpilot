@@ -15,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PlusCircle, Sparkles, Loader2 } from "lucide-react";
-import { useFlow } from "@genkit-ai/react";
 import { generateProductDescription } from "@/ai/flows/generate-product-description";
 
 export function ProductForm() {
@@ -24,7 +23,6 @@ export function ProductForm() {
   const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
-  const [generateDesc] = useFlow(generateProductDescription);
 
   const handleGenerateDescription = async () => {
     if (!productName || !category) {
@@ -33,7 +31,7 @@ export function ProductForm() {
     }
     setIsGenerating(true);
     try {
-      const result = await generateDesc({
+      const result = await generateProductDescription({
         productName,
         category,
         additionalDetails: "",

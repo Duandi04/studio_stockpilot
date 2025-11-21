@@ -24,7 +24,6 @@ import {
   ChartLegendContent,
 } from "@/components/ui/chart";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { useFlow } from "@genkit-ai/react";
 import { analyzeStockTrends } from "@/ai/flows/analyze-stock-trends";
 import type { AnalyzeStockTrendsOutput } from "@/ai/flows/analyze-stock-trends";
 import { products, getProductStockHistoryCsv } from "@/lib/data";
@@ -39,7 +38,6 @@ const chartConfig = {
 };
 
 export function ForecastingClient() {
-  const [analyze] = useFlow(analyzeStockTrends);
   const [productId, setProductId] = useState<string | null>(null);
   const [forecastDays, setForecastDays] = useState<string>("7");
   const [isLoading, setIsLoading] = useState(false);
@@ -64,7 +62,7 @@ export function ForecastingClient() {
     setResult(null);
     try {
       const stockData = getProductStockHistoryCsv(productId);
-      const res = await analyze({
+      const res = await analyzeStockTrends({
         stockData,
         trendType: "seasonal",
         forecastDays: parseInt(forecastDays, 10),
