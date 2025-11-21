@@ -8,6 +8,7 @@ import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/dashboard/sidebar';
 import { Header } from '@/components/dashboard/header';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useSessionTimeout } from '@/hooks/use-session-timeout';
 
 export default function DashboardLayout({
   children,
@@ -16,10 +17,9 @@ export default function DashboardLayout({
 }) {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
+  useSessionTimeout();
 
   useEffect(() => {
-    // This check is now primarily for when a user's session expires while they are using the app.
-    // Initial login redirection is handled by the middleware and the login page itself.
     if (!isUserLoading && !user) {
       router.push('/login');
     }
