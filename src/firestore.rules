@@ -1,0 +1,80 @@
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper Functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+    
+     function isAdmin() {
+      // Securely check a user's role from their own document.
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin';
+     }
+
+    function isCreatingOwnRecord() {
+      // true if the user is creating a document with their own uid
+      return request.auth.uid == request.resource.data.id;
+    }
+
+    /**
+     * @description Manages user profile documents.
+     * @allow (create) Any user can create their own user document.
+     * @allow (read, update) The document owner or an Admin can perform these actions.
+     * @allow (delete) Only an Admin can delete a user document.
+     * @allow (list) An Admin user can list all user profiles.
+     */
+    match /users/{userId} {
+      allow create: if isSignedIn() && isOwner(userId);
+      allow read, update: if isSignedIn() && (isOwner(userId) || isAdmin());
+      allow delete: if isAdmin();
+      allow list: if isAdmin();
+    }
+
+    /**
+     * @description Manages the global product catalog.
+     * @allow (read) Any signed-in user can read the product catalog.
+     * @allow (write) Only Admins can write to the product catalog.
+     */
+    match /products/{productId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+
+      /**
+       * @description Manages records of incoming stock for a specific product.
+       * @allow (read) Any signed-in user can read.
+       * @allow (write) Only Admins or Stock Managers can write.
+       */
+      match /incoming_stock/{incomingStockId} {
+        allow read: if isSignedIn();
+        allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['Admin', 'Stock Manager'];
+      }
+
+      /**
+       * @description Manages records of outgoing stock for a specific product.
+       * @allow (read) Any signed-in user can read.
+       * @allow (write) Any signed-in user can record outgoing stock.
+       */
+      match /outgoing_stock/{outgoingStockId} {
+        allow read: if isSignedIn();
+        allow write: if isSignedIn();
+      }
+    }
+    
+    /**
+     * @description Allows Admins to perform collection group queries for dashboard analytics.
+     * @allow (get, list) An Admin can read from any `incoming_stock` or `outgoing_stock` collection group.
+     */
+    match /{path=**}/incoming_stock/{docId} {
+      allow get, list: if isAdmin();
+    }
+     match /{path=**}/outgoing_stock/{docId} {
+      allow get, list: if isAdmin();
+    }
+  }
+}

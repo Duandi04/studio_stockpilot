@@ -6,6 +6,7 @@ import {
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
   createUserWithEmailAndPassword,
+  signOut,
 } from 'firebase/auth';
 import type { FirebaseError } from 'firebase/app';
 import { useAuth, useUser, useFirestore } from '@/firebase';
@@ -29,7 +30,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Warehouse, Copy, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
+import { Warehouse, Copy, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
 import { users as mockUsers, initialProducts } from '@/lib/data';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
@@ -106,60 +107,59 @@ export default function LoginPage() {
   useEffect(() => {
     const seedDatabase = async () => {
       if (!auth || !firestore) return;
+      
+      console.log('Checking if seeding is required...');
+
+      // First, check if the admin user already exists to prevent re-seeding.
+      try {
+        await signInWithEmailAndPassword(auth, 'admin@stockpilot.com', MOCK_PASSWORD);
+        await signOut(auth); // Sign out immediately after check
+        console.log('Admin user exists. Seeding is not required.');
+        setIsSeeding(false);
+        return;
+      } catch (error) {
+        // This is expected if the user doesn't exist yet.
+        console.log('Admin user not found, proceeding with seed.');
+      }
+
       setIsSeeding(true);
       console.log('Starting database seeding...');
-      let needsSignOut = false;
-
-      // --- Seed Users ---
-      for (const userData of mockUsers) {
-        try {
-          await signInWithEmailAndPassword(
-            auth,
-            userData.email,
-            `dummy-password-for-check-${Date.now()}`
-          );
-        } catch (error) {
-          const firebaseError = error as FirebaseError;
-          if (firebaseError.code === 'auth/user-not-found') {
-            try {
-              console.log(`Creating auth user: ${userData.email}`);
-              const userCredential = await createUserWithEmailAndPassword(
-                auth,
-                userData.email,
-                MOCK_PASSWORD
-              );
-              const { user: newUser } = userCredential;
-              
-              console.log(`Creating Firestore doc for user: ${newUser.uid}`);
-              await setDoc(doc(firestore, 'users', newUser.uid), {
-                id: newUser.uid,
-                email: userData.email,
-                firstName: userData.firstName,
-                lastName: userData.lastName,
-                role: userData.role,
-                avatar: `https://i.pravatar.cc/150?u=${newUser.uid}`,
-              });
-              needsSignOut = true;
-            } catch (creationError) {
-               console.error(`Failed to create user ${userData.email}:`, creationError);
-            }
-          }
-        }
-      }
       
-      // --- Seed Products ---
-      const productsRef = collection(firestore, "products");
-      const productsSnap = await getDocs(productsRef);
-      if (productsSnap.empty) {
-        console.log("Products collection is empty. Seeding...");
+      try {
+        // --- Seed Users ---
+        for (const userData of mockUsers) {
+            console.log(`Creating auth user and Firestore doc for: ${userData.email}`);
+            const userCredential = await createUserWithEmailAndPassword(
+              auth,
+              userData.email,
+              MOCK_PASSWORD
+            );
+            const { user: newUser } = userCredential;
+            
+            // Now that we are authenticated as the new user, we can create their doc.
+            await setDoc(doc(firestore, 'users', newUser.uid), {
+              id: newUser.uid,
+              email: userData.email,
+              firstName: userData.firstName,
+              lastName: userData.lastName,
+              role: userData.role,
+              avatar: `https://i.pravatar.cc/150?u=${newUser.uid}`,
+            });
+
+            // Sign out to create the next user
+            await signOut(auth);
+        }
+        
+        // --- Seed Products ---
+        const productsRef = collection(firestore, "products");
+        console.log("Seeding products...");
         const batch = writeBatch(firestore);
         
         for (const productData of initialProducts) {
           const productRef = doc(productsRef);
           const productId = productRef.id;
-          const initialStock = Math.floor(Math.random() * 100) + 20; // Random stock between 20-120
+          const initialStock = Math.floor(Math.random() * 100) + 20;
 
-          // 1. Create Product
           batch.set(productRef, {
             id: productId,
             ...productData,
@@ -170,29 +170,28 @@ export default function LoginPage() {
             updatedAt: serverTimestamp(),
           });
 
-          // 2. Create Initial Incoming Stock Record
           const incomingStockRef = doc(collection(firestore, `products/${productId}/incoming_stock`));
           batch.set(incomingStockRef, {
             id: incomingStockRef.id,
             productId: productId,
             quantity: initialStock,
             receivedDate: serverTimestamp(),
-            userId: 'system-seed', // Use a generic ID for seeded data
+            userId: 'system-seed',
             qrCode: incomingStockRef.id,
           });
         }
         await batch.commit();
         console.log("Finished seeding products and initial stock.");
-      } else {
-        console.log("Products collection already contains data. Skipping seed.");
-      }
 
-      if (needsSignOut && auth.currentUser) {
-        await auth.signOut();
-        console.log('Finished seeding, signing out...');
+      } catch (seedError) {
+        console.error("An error occurred during seeding:", seedError);
+      } finally {
+        if (auth.currentUser) {
+            await signOut(auth);
+        }
+        console.log('Database seeding process complete.');
+        setIsSeeding(false);
       }
-      console.log('Database seeding process complete.');
-      setIsSeeding(false);
     };
 
     if (auth && firestore) {
@@ -354,9 +353,7 @@ export default function LoginPage() {
               className="w-full"
               disabled={isLoading || isSeeding}
             >
-              {isLoading || isSeeding ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : null}
+              {(isLoading || isSeeding) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isLoading
                 ? 'Signing In...'
                 : isSeeding
