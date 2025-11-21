@@ -22,7 +22,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Warehouse, Copy, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { Warehouse, Copy, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
 import { users as mockUsers } from '@/lib/data';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
