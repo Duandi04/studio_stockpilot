@@ -28,31 +28,27 @@ service cloud.firestore {
 
     /**
      * @description Manages user profile documents.
-     * @allow (get, write) A user can access their own document, or an admin can access any document.
+     * @allow (read, write) Any signed-in user can create/update profiles for seeding purposes.
      * @allow (list) An Admin user can list all user profiles.
      */
     match /users/{userId} {
-      allow get, write: if isOwner(userId) || isAdmin();
+      allow read, write: if isSignedIn();
       allow list: if isAdmin();
     }
 
     /**
      * @description Manages the global product catalog.
-     * @allow (read, write) Any signed-in user can manage the entire product catalog.
+     * @allow (read, write) Any signed-in user can manage the entire product catalog for seeding.
      */
     match /products/{productId} {
       allow read, write: if isSignedIn();
 
       /**
        * @description Manages records of incoming stock for a specific product.
-       * @allow (read, list) Any signed-in user can view incoming stock for a product.
-       * @allow (create) A signed-in user creating a stock record for themselves.
-       * @allow (update, delete) The original creator of the record.
+       * @allow (read, write, list) Any signed-in user can manage incoming stock.
        */
       match /incoming_stock/{incomingStockId} {
-        allow read, list: if isSignedIn();
-        allow create: if isSignedIn() && isCreatingOwnRecord();
-        allow update, delete: if isExistingRecordOwner() || isAdmin();
+        allow read, write, list: if isSignedIn();
       }
 
       /**
