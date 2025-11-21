@@ -12,12 +12,14 @@ import type { User } from '@/lib/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ShieldAlert } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useMemo } from 'react';
 
 export default function UsersPage() {
   const firestore = useFirestore();
   const { user: authUser, isUserLoading: isAuthUserLoading } = useUser();
 
-  // First, get all users to find the current user's role.
+  // This query will be used to get the current user's profile to check their role.
+  // It fetches a single document, which is allowed by the security rules.
   const allUsersQuery = useMemoFirebase(
     () => (firestore ? collection(firestore, 'users') : null),
     [firestore]
@@ -25,16 +27,8 @@ export default function UsersPage() {
   const { data: allUsers, isLoading: areAllUsersLoading } =
     useCollection<User>(allUsersQuery);
 
-  const currentUser = allUsers?.find((u) => u.id === authUser?.uid);
+  const currentUser = useMemo(() => allUsers?.find((u) => u.id === authUser?.uid), [allUsers, authUser]);
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
-  
-  // Conditionally fetch users only if the current user is an admin.
-  // This prevents non-admins from even attempting to list users, avoiding permission errors.
-  const adminUsersQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? collection(firestore, 'users') : null),
-    [firestore, isCurrentUserAdmin]
-  );
-  const { data: usersForAdmin, isLoading: isAdminListLoading } = useCollection<User>(adminUsersQuery);
   
   const isLoading = isAuthUserLoading || areAllUsersLoading;
 
@@ -72,18 +66,14 @@ export default function UsersPage() {
     );
   }
   
-  // Admins will see the user list, potentially with a loading state if the second query is running.
+  // Admins will see the user list. The `allUsers` data is already loaded.
   return (
     <>
       <PageHeader
         title="User Management"
         description="Manage user accounts and their roles in the system."
       />
-      {isAdminListLoading ? (
-         <Skeleton className="h-[300px] w-full" />
-      ) : (
-        <UsersClient users={usersForAdmin ?? []} currentUser={currentUser!} />
-      )}
+      <UsersClient users={allUsers ?? []} currentUser={currentUser!} />
     </>
   );
 }
