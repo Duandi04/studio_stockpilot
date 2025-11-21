@@ -7,6 +7,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CardFooter
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,7 +28,7 @@ import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { analyzeStockTrends } from "@/ai/flows/analyze-stock-trends";
 import type { AnalyzeStockTrendsOutput } from "@/ai/flows/analyze-stock-trends";
 import { products, getProductStockHistoryCsv } from "@/lib/data";
-import { BrainCircuit, Loader2, BarChart, FileText, Lightbulb } from "lucide-react";
+import { BrainCircuit, Loader2, BarChart, FileText, Lightbulb, Printer } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const chartConfig = {
@@ -75,6 +76,29 @@ export function ForecastingClient() {
       setIsLoading(false);
     }
   };
+  
+  const handlePrint = () => {
+    const printContent = `
+      <h1>AI Forecasting Result</h1>
+      <h2>Product: ${products.find(p => p.id === productId)?.name}</h2>
+      <h3>Analysis</h3>
+      <p>${result?.analysis}</p>
+      <h3>Forecast</h3>
+      <p>${result?.forecast}</p>
+      <h3>Recommendations</h3>
+      <p>${result?.recommendations}</p>
+    `;
+    const printWindow = window.open('', '', 'height=600,width=800');
+    if (printWindow) {
+      printWindow.document.write('<html><head><title>Print Forecast</title>');
+      printWindow.document.write('<style>body { font-family: sans-serif; }</style>');
+      printWindow.document.write('</head><body>');
+      printWindow.document.write(printContent);
+      printWindow.document.write('</body></html>');
+      printWindow.document.close();
+      printWindow.print();
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -168,6 +192,7 @@ export function ForecastingClient() {
       )}
 
       {result && (
+        <>
         <div className="grid md:grid-cols-2 gap-6">
           <Card>
             <CardHeader>
@@ -222,6 +247,13 @@ export function ForecastingClient() {
             </Card>
           </div>
         </div>
+         <div className="flex justify-center">
+            <Button onClick={handlePrint} variant="outline">
+              <Printer className="mr-2 h-4 w-4" />
+              Print Forecast
+            </Button>
+          </div>
+        </>
       )}
     </div>
   );

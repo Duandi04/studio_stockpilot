@@ -33,7 +33,7 @@ import { products, stockMovements } from "@/lib/data";
 import { useUser } from "@/hooks/use-user";
 import { format } from "date-fns";
 import { QrCode } from "@/components/qr-code";
-import { Download, ScanLine } from "lucide-react";
+import { Download, ScanLine, FileSpreadsheet } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function StockClient() {
@@ -45,6 +45,12 @@ export function StockClient() {
     const randomProduct = products[Math.floor(Math.random() * products.length)];
     setSelectedProduct(randomProduct.id);
   };
+  
+  const handleExport = (format: 'csv' | 'excel') => {
+    // This is a placeholder function. 
+    // In a real app, this would generate and download a file.
+    alert(`Exporting transaction history to ${format}... (Not implemented)`);
+  }
 
   return (
     <Tabs defaultValue="incoming">
@@ -54,10 +60,16 @@ export function StockClient() {
           <TabsTrigger value="outgoing">Outgoing</TabsTrigger>
         </TabsList>
         <div className="ml-auto flex items-center gap-2">
-            <Button size="sm" variant="outline" className="h-8 gap-1">
+            <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => handleExport('csv')}>
                 <Download className="h-3.5 w-3.5" />
                 <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                Export
+                Export CSV
+                </span>
+            </Button>
+             <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => handleExport('excel')}>
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+                <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+                Export Excel
                 </span>
             </Button>
         </div>

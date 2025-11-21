@@ -19,6 +19,7 @@ import {
   Warehouse,
   Settings,
   HelpCircle,
+  Activity,
 } from "lucide-react";
 
 const menuItems = [
@@ -27,6 +28,7 @@ const menuItems = [
   { href: "/stock", label: "Stock Movements", icon: ArrowRightLeft },
   { href: "/users", label: "User Management", icon: Users },
   { href: "/forecasting", label: "Forecasting", icon: LineChart },
+  { href: "/analysis", label: "Analysis", icon: Activity },
 ];
 
 export function AppSidebar() {
@@ -43,7 +45,7 @@ export function AppSidebar() {
       <SidebarMenu className="flex-1">
         {menuItems.map((item) => (
           <SidebarMenuItem key={item.href}>
-            <SidebarMenuButton
+             <SidebarMenuButton
               asChild
               isActive={pathname === item.href}
               tooltip={item.label}
