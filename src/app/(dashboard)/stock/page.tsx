@@ -37,6 +37,7 @@ export default function StockMovementsPage() {
     useCollection<OutgoingStock>(outgoingStockQuery);
 
   const allMovements = useMemo(() => {
+    if (!incomingStock || !outgoingStock) return [];
     const incoming = incomingStock?.map(s => ({...s, type: 'in' as const, date: s.receivedDate })) || [];
     const outgoing = outgoingStock?.map(s => ({...s, type: 'out' as const, date: s.shippedDate })) || [];
     const combined = [...incoming, ...outgoing];
