@@ -24,7 +24,7 @@ import {
   ChartLegendContent,
 } from "@/components/ui/chart";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { useFlow } from "@genkit-ai/next/react";
+import { useFlow } from "@genkit-ai/react";
 import { analyzeStockTrends } from "@/ai/flows/analyze-stock-trends";
 import type { AnalyzeStockTrendsOutput } from "@/ai/flows/analyze-stock-trends";
 import { products, getProductStockHistoryCsv } from "@/lib/data";
