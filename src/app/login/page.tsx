@@ -9,7 +9,14 @@ import {
 } from 'firebase/auth';
 import type { FirebaseError } from 'firebase/app';
 import { useAuth, useUser, useFirestore } from '@/firebase';
-import { doc, setDoc } from 'firebase/firestore';
+import {
+  doc,
+  setDoc,
+  writeBatch,
+  collection,
+  getDocs,
+  serverTimestamp,
+} from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -23,7 +30,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Warehouse, Copy, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
-import { users as mockUsers } from '@/lib/data';
+import { users as mockUsers, initialProducts } from '@/lib/data';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const MOCK_PASSWORD = 'password123';
@@ -53,7 +60,7 @@ function SeededUserAccounts() {
       </CardHeader>
       <CardContent className="grid gap-4">
         {mockUsers.map((user) => (
-          <div key={user.id} className="flex items-center justify-between">
+          <div key={user.email} className="flex items-center justify-between">
             <div>
               <p className="font-semibold">
                 {user.firstName} {user.lastName}
@@ -97,15 +104,15 @@ export default function LoginPage() {
   }, [user, isUserLoading, router]);
 
   useEffect(() => {
-    const seedUsers = async () => {
+    const seedDatabase = async () => {
       if (!auth || !firestore) return;
       setIsSeeding(true);
-      console.log('Starting user seeding...');
+      console.log('Starting database seeding...');
       let needsSignOut = false;
+
+      // --- Seed Users ---
       for (const userData of mockUsers) {
         try {
-          // This is a dummy sign-in attempt to check if user exists.
-          // It's expected to fail for a correct password, but throws 'auth/user-not-found' if the user doesn't exist.
           await signInWithEmailAndPassword(
             auth,
             userData.email,
@@ -115,53 +122,81 @@ export default function LoginPage() {
           const firebaseError = error as FirebaseError;
           if (firebaseError.code === 'auth/user-not-found') {
             try {
-              console.log(`Creating user: ${userData.email}`);
+              console.log(`Creating auth user: ${userData.email}`);
               const userCredential = await createUserWithEmailAndPassword(
                 auth,
                 userData.email,
                 MOCK_PASSWORD
               );
               const { user: newUser } = userCredential;
-              // Add user data to Firestore
+              
+              console.log(`Creating Firestore doc for user: ${newUser.uid}`);
               await setDoc(doc(firestore, 'users', newUser.uid), {
                 id: newUser.uid,
                 email: userData.email,
                 firstName: userData.firstName,
                 lastName: userData.lastName,
                 role: userData.role,
-                avatar: userData.avatar,
+                avatar: `https://i.pravatar.cc/150?u=${newUser.uid}`,
               });
               needsSignOut = true;
-              console.log(`Successfully created user: ${userData.email}`);
             } catch (creationError) {
-              const creationFirebaseError = creationError as FirebaseError;
-              if (creationFirebaseError.code !== 'auth/email-already-in-use') {
-                console.error(
-                  `Failed to create user ${userData.email}:`,
-                  creationFirebaseError.message
-                );
-              }
+               console.error(`Failed to create user ${userData.email}:`, creationError);
             }
-          } else if (firebaseError.code !== 'auth/invalid-credential') {
-            // Log other unexpected errors during the check
-            console.error(
-              `Error checking user ${userData.email}:`,
-              firebaseError.message
-            );
           }
         }
       }
-      // If we created a user, we will be logged in as the last one. Sign out.
+      
+      // --- Seed Products ---
+      const productsRef = collection(firestore, "products");
+      const productsSnap = await getDocs(productsRef);
+      if (productsSnap.empty) {
+        console.log("Products collection is empty. Seeding...");
+        const batch = writeBatch(firestore);
+        
+        for (const productData of initialProducts) {
+          const productRef = doc(productsRef);
+          const productId = productRef.id;
+          const initialStock = Math.floor(Math.random() * 100) + 20; // Random stock between 20-120
+
+          // 1. Create Product
+          batch.set(productRef, {
+            id: productId,
+            ...productData,
+            stockLevel: initialStock,
+            imageUrl: `https://picsum.photos/seed/${productId}/400/400`,
+            imageHint: productData.category.toLowerCase(),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+
+          // 2. Create Initial Incoming Stock Record
+          const incomingStockRef = doc(collection(firestore, `products/${productId}/incoming_stock`));
+          batch.set(incomingStockRef, {
+            id: incomingStockRef.id,
+            productId: productId,
+            quantity: initialStock,
+            receivedDate: serverTimestamp(),
+            userId: 'system-seed', // Use a generic ID for seeded data
+            qrCode: incomingStockRef.id,
+          });
+        }
+        await batch.commit();
+        console.log("Finished seeding products and initial stock.");
+      } else {
+        console.log("Products collection already contains data. Skipping seed.");
+      }
+
       if (needsSignOut && auth.currentUser) {
         await auth.signOut();
         console.log('Finished seeding, signing out...');
       }
-      console.log('User seeding process complete.');
+      console.log('Database seeding process complete.');
       setIsSeeding(false);
     };
 
     if (auth && firestore) {
-      seedUsers();
+        seedDatabase();
     }
   }, [auth, firestore]);
 
@@ -250,7 +285,7 @@ export default function LoginPage() {
           <CardTitle className="text-2xl">Welcome to StockPilot</CardTitle>
           <CardDescription>
             {isSeeding
-              ? 'Seeding user accounts...'
+              ? 'Seeding database...'
               : 'Enter your credentials to access your account.'}
           </CardDescription>
         </CardHeader>

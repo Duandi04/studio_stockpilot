@@ -1,12 +1,10 @@
-import type { User, Product, StockMovement, ProductBatch } from "@/lib/types";
-import { subDays, addDays } from "date-fns";
+import type { User, Product } from "@/lib/types";
 
-// This file now primarily serves for seeding and providing CSV data.
-// The main application will fetch data from Firestore.
+// This file now primarily serves for seeding and providing initial data structures.
+// The main application will fetch data directly from Firestore.
 
-export const users: User[] = [
+export const users: Omit<User, 'id'>[] = [
   {
-    id: "1",
     firstName: "Admin",
     lastName: "User",
     email: "admin@stockpilot.com",
@@ -14,7 +12,6 @@ export const users: User[] = [
     avatar: "/avatars/01.png",
   },
   {
-    id: "2",
     firstName: "Manager",
     lastName: "Mike",
     email: "manager@stockpilot.com",
@@ -22,29 +19,50 @@ export const users: User[] = [
     avatar: "/avatars/02.png",
   },
   {
-    id: "3",
     firstName: "Employee",
     lastName: "Emily",
     email: "employee@stockpilot.com",
     role: "Employee",
     avatar: "/avatars/03.png",
   },
-  {
-    id: "4",
-    firstName: "Supervisor",
-    lastName: "Sam",
-    email: "sam@stockpilot.com",
-    role: "Stock Manager",
-    avatar: "/avatars/04.png",
-  },
-  {
-    id: "5",
-    firstName: "Operator",
-    lastName: "Olivia",
-    email: "olivia@stockpilot.com",
-    role: "Employee",
-    avatar: "/avatars/05.png",
-  },
+];
+
+export const initialProducts: Omit<Product, 'id' | 'imageUrl' | 'imageHint' | 'stockLevel'>[] = [
+    {
+        name: 'Industrial Gearbox',
+        sku: 'IGB-001',
+        category: 'Machinery Parts',
+        safetyStock: 10,
+        unit: 'pcs',
+    },
+    {
+        name: 'Conveyor Belt',
+        sku: 'CVB-002',
+        category: 'Automation',
+        safetyStock: 5,
+        unit: 'pcs',
+    },
+    {
+        name: 'Safety Goggles',
+        sku: 'SGY-003',
+        category: 'Safety Equipment',
+        safetyStock: 50,
+        unit: 'pairs',
+    },
+    {
+        name: 'Hydraulic Fluid',
+        sku: 'HDF-004',
+        category: 'Consumables',
+        safetyStock: 20,
+        unit: 'liters',
+    },
+     {
+        name: 'Industrial Control Valve',
+        sku: 'ICV-005',
+        category: 'Machinery Parts',
+        safetyStock: 15,
+        unit: 'pcs',
+    },
 ];
 
 
