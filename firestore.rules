@@ -106,9 +106,7 @@ service cloud.firestore {
      * @principle Provides collaborative, authenticated-only access to shared business data. All trusted employees can manage inventory.
      */
     match /products/{productId} {
-      allow get, list: if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.id == productId;
-      allow update, delete: if isSignedIn() && resource != null;
+      allow read, list, create, update, delete: if isSignedIn();
 
       /**
        * @description Manages records of incoming stock for a specific product.
@@ -121,9 +119,8 @@ service cloud.firestore {
        */
       match /incoming_stock/{incomingStockId} {
         allow get, list: if isSignedIn();
-        allow create: if isSignedIn() && isCreatingOwnRecord() && request.resource.data.productId == productId;
-        allow update: if isExistingRecordOwner() && request.resource.data.userId == resource.data.userId && request.resource.data.productId == resource.data.productId;
-        allow delete: if isExistingRecordOwner();
+        allow create: if isSignedIn() && isCreatingOwnRecord();
+        allow update, delete: if isExistingRecordOwner();
       }
 
       /**
@@ -137,10 +134,17 @@ service cloud.firestore {
        */
       match /outgoing_stock/{outgoingStockId} {
         allow get, list: if isSignedIn();
-        allow create: if isSignedIn() && isCreatingOwnRecord() && request.resource.data.productId == productId;
-        allow update: if isExistingRecordOwner() && request.resource.data.userId == resource.data.userId && request.resource.data.productId == resource.data.productId;
-        allow delete: if isExistingRecordOwner();
+        allow create: if isSignedIn() && isCreatingOwnRecord();
+        allow update, delete: if isExistingRecordOwner();
       }
+    }
+    
+    // Allow collection group queries for admins, this is important for the dashboard
+    match /{path=**}/incoming_stock/{docId} {
+      allow get: if isAdmin();
+    }
+     match /{path=**}/outgoing_stock/{docId} {
+      allow get: if isAdmin();
     }
   }
 }

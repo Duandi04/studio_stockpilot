@@ -24,10 +24,12 @@ import { cn } from '@/lib/utils';
 import { StockMovementsChart } from './stock-movements-chart';
 import {
   useCollection,
+  useDoc,
   useFirestore,
   useMemoFirebase,
+  useUser,
 } from '@/firebase';
-import { collection, limit, orderBy, query, where, collectionGroup } from 'firebase/firestore';
+import { collection, limit, orderBy, query, doc, collectionGroup } from 'firebase/firestore';
 import type { Product, StockMovement, User } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMemo } from 'react';
@@ -72,6 +74,7 @@ function DashboardCard({
 
 export default function DashboardPage() {
   const firestore = useFirestore();
+  const { user: authUser, isUserLoading: isAuthUserLoading } = useUser();
 
   const productsQuery = useMemoFirebase(
     () => (firestore ? collection(firestore, 'products') : null),
@@ -80,13 +83,18 @@ export default function DashboardPage() {
   const { data: products, isLoading: productsLoading } =
     useCollection<Product>(productsQuery);
 
-  const usersQuery = useMemoFirebase(
-    () => (firestore ? collection(firestore, 'users') : null),
-    [firestore]
+  const currentUserDocRef = useMemoFirebase(
+    () => (firestore && authUser?.uid ? doc(firestore, 'users', authUser.uid) : null),
+    [firestore, authUser]
   );
-  const { data: users, isLoading: usersLoading } = useCollection<User>(
-    usersQuery
+  const { data: currentUser, isLoading: isCurrentUserLoading } = useDoc<User>(currentUserDocRef);
+  const isCurrentUserAdmin = currentUser?.role === 'Admin';
+
+  const allUsersQuery = useMemoFirebase(
+    () => (firestore && isCurrentUserAdmin ? collection(firestore, 'users') : null),
+    [firestore, isCurrentUserAdmin]
   );
+  const { data: allUsers, isLoading: areAllUsersLoading } = useCollection<User>(allUsersQuery);
 
   const incomingMovementsQuery = useMemoFirebase(
     () =>
@@ -133,7 +141,7 @@ export default function DashboardPage() {
   const lowStockProducts =
     products?.filter((p) => p.stockLevel < p.safetyStock).length ?? 0;
 
-  const isLoading = productsLoading || usersLoading || incomingLoading || outgoingLoading;
+  const isLoading = productsLoading || isCurrentUserLoading || incomingLoading || outgoingLoading;
 
   return (
     <>
@@ -159,10 +167,10 @@ export default function DashboardPage() {
         />
         <DashboardCard
           title="Total Users"
-          value={users?.length ?? 0}
-          description="Active users in the system"
+          value={isCurrentUserAdmin ? (allUsers?.length ?? 0) : 'N/A'}
+          description={isCurrentUserAdmin ? "Active users in the system" : "Admin view only"}
           icon={Users}
-          isLoading={usersLoading}
+          isLoading={isCurrentUserAdmin ? areAllUsersLoading : false}
         />
       </div>
       <div className="grid gap-4 mt-6 md:grid-cols-2 lg:grid-cols-7">
