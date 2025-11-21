@@ -2,6 +2,9 @@
 'use client';
 
 import { useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import {
   Card,
   CardContent,
@@ -29,7 +32,6 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -58,12 +60,23 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import QRCode from 'qrcode.react';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 
 interface StockClientProps {
   products: Product[];
   batches: BatchSummary[];
   stockMovements: StockMovement[];
 }
+
+const incomingSchema = z.object({
+  productId: z.string().min(1, 'Product is required.'),
+  quantity: z.coerce.number().min(1, 'Quantity must be at least 1.'),
+});
+
+const outgoingSchema = z.object({
+  batchId: z.string().min(1, 'Product batch is required.'),
+  quantity: z.coerce.number().min(1, 'Quantity must be at least 1.'),
+});
 
 export function StockClient({
   products,
@@ -78,55 +91,54 @@ export function StockClient({
     useState<StockMovement | null>(null);
   const [isQrDialogOpen, setIsQrDialogOpen] = useState(false);
 
-  // Incoming state
-  const [incomingProduct, setIncomingProduct] = useState('');
-  const [incomingQty, setIncomingQty] = useState('');
-  const [isSavingIn, setIsSavingIn] = useState(false);
+  const incomingForm = useForm<z.infer<typeof incomingSchema>>({
+    resolver: zodResolver(incomingSchema),
+    defaultValues: { productId: '', quantity: 0 },
+  });
 
-  // Outgoing state
-  const [outgoingBatch, setOutgoingBatch] = useState('');
-  const [outgoingQty, setOutgoingQty] = useState('');
-  const [isSavingOut, setIsSavingOut] = useState(false);
+  const outgoingForm = useForm<z.infer<typeof outgoingSchema>>({
+    resolver: zodResolver(outgoingSchema),
+    defaultValues: { batchId: '', quantity: 0 },
+  });
 
-  const handleSaveIncoming = async () => {
-    if (
-      !firestore ||
-      !user ||
-      !incomingProduct ||
-      !incomingQty
-    ) {
+  const watchedOutgoingBatchId = useWatch({
+    control: outgoingForm.control,
+    name: 'batchId',
+  });
+
+  const selectedBatchForOutgoing = batches.find(b => b.id === watchedOutgoingBatchId);
+
+
+  const onIncomingSubmit = async (data: z.infer<typeof incomingSchema>) => {
+    if (!firestore || !user) {
       toast({
         variant: 'destructive',
         title: 'Missing Information',
-        description: 'Please fill out all required fields.',
+        description: 'User or database not available.',
       });
       return;
     }
 
-    setIsSavingIn(true);
     try {
       const batch = writeBatch(firestore);
-      const quantity = parseInt(incomingQty, 10);
       
-      const productDocRef = doc(firestore, 'products', incomingProduct);
+      const productDocRef = doc(firestore, 'products', data.productId);
       const stockMovementsRef = collection(firestore, 'stock_movements');
       const incomingStockRef = doc(stockMovementsRef);
-      const batchId = incomingStockRef.id; // The new doc ID will be our batch ID
+      const batchId = incomingStockRef.id;
 
-      // Create Incoming Stock Movement
       batch.set(incomingStockRef, {
         id: incomingStockRef.id,
-        productId: incomingProduct,
+        productId: data.productId,
         type: 'incoming',
-        quantity: quantity,
+        quantity: data.quantity,
         date: serverTimestamp(),
         userId: user.uid,
         batchId: batchId,
       });
 
-      // Update product's total stockLevel
       batch.update(productDocRef, {
-        stockLevel: increment(quantity),
+        stockLevel: increment(data.quantity),
         updatedAt: serverTimestamp(),
       });
 
@@ -136,9 +148,7 @@ export function StockClient({
         title: 'Batch Saved',
         description: 'Incoming stock has been recorded.',
       });
-      // Reset form
-      setIncomingProduct('');
-      setIncomingQty('');
+      incomingForm.reset();
     } catch (error: any) {
       console.error(error);
       toast({
@@ -146,53 +156,46 @@ export function StockClient({
         title: 'Save Failed',
         description: error.message,
       });
-    } finally {
-      setIsSavingIn(false);
     }
   };
 
-  const handleSaveOutgoing = async () => {
-    if (!firestore || !user || !outgoingBatch || !outgoingQty) {
+  const onOutgoingSubmit = async (data: z.infer<typeof outgoingSchema>) => {
+    if (!firestore || !user ) {
       toast({
         variant: 'destructive',
         title: 'Missing Information',
-        description: 'Please select a batch and enter a quantity.',
+        description: 'Please fill out all fields.',
       });
       return;
     }
 
-    const batchToUpdate = batches.find((b) => b.id === outgoingBatch);
-    const quantity = parseInt(outgoingQty, 10);
-
-    if (!batchToUpdate || quantity > batchToUpdate.remainingQuantity) {
-      toast({
-        variant: 'destructive',
-        title: 'Invalid Quantity',
-        description: 'Outgoing quantity cannot exceed batch remaining stock.',
+    const batchToUpdate = batches.find((b) => b.id === data.batchId);
+    
+    if (!batchToUpdate || data.quantity > batchToUpdate.remainingQuantity) {
+      outgoingForm.setError('quantity', {
+        type: 'manual',
+        message: `Quantity cannot exceed remaining stock of ${batchToUpdate?.remainingQuantity || 0}.`,
       });
       return;
     }
 
-    setIsSavingOut(true);
     try {
       const b = writeBatch(firestore);
       const productDocRef = doc(firestore, 'products', batchToUpdate.productId);
       
-      // Create Outgoing Stock Movement Record
       const outgoingStockRef = doc(collection(firestore, 'stock_movements'));
       b.set(outgoingStockRef, {
         id: outgoingStockRef.id,
         productId: batchToUpdate.productId,
         type: 'outgoing',
-        quantity: quantity,
+        quantity: data.quantity,
         date: serverTimestamp(),
         userId: user.uid,
-        batchId: outgoingBatch, // Reference the original incoming batch
+        batchId: data.batchId,
       });
       
-      // Update product's total stockLevel
       b.update(productDocRef, {
-        stockLevel: increment(-quantity),
+        stockLevel: increment(-data.quantity),
         updatedAt: serverTimestamp(),
       });
 
@@ -201,8 +204,7 @@ export function StockClient({
         title: 'Batch Saved',
         description: 'Outgoing stock has been recorded.',
       });
-      setOutgoingBatch('');
-      setOutgoingQty('');
+      outgoingForm.reset();
     } catch (error: any) {
       console.error(error);
       toast({
@@ -210,8 +212,6 @@ export function StockClient({
         title: 'Save Failed',
         description: error.message,
       });
-    } finally {
-      setIsSavingOut(false);
     }
   };
 
@@ -226,7 +226,7 @@ export function StockClient({
       return;
     }
     const randomBatch = availableBatches[Math.floor(Math.random() * availableBatches.length)];
-    setOutgoingBatch(randomBatch.id);
+    outgoingForm.setValue('batchId', randomBatch.id);
     toast({
       title: 'Batch Scanned',
       description: `Simulated scan of batch: ${randomBatch.id.substring(
@@ -250,7 +250,7 @@ export function StockClient({
     ];
     const rows = stockMovements.map((movement) => {
       const product = products.find((p) => p.id === movement.productId);
-      const date = (movement.date as any)?.toDate()?.toISOString() || new Date().toISOString();
+      const date = (movement.date as any)?.toDate?.().toISOString() || new Date().toISOString();
       return [
         movement.id,
         product?.name,
@@ -319,8 +319,7 @@ export function StockClient({
   }
   
   const getExpiryDate = (receivedDate: any) => {
-      const date = receivedDate.toDate ? receivedDate.toDate() : new Date(receivedDate);
-      // Simple logic: add 2 years for expiry.
+      const date = receivedDate?.toDate ? receivedDate.toDate() : new Date(receivedDate);
       return new Date(new Date(date).setFullYear(new Date(date).getFullYear() + 2));
   }
 
@@ -349,115 +348,147 @@ export function StockClient({
         </div>
         <TabsContent value="incoming">
           <Card>
-            <CardHeader>
-              <CardTitle>Record Incoming Stock</CardTitle>
-              <CardDescription>
-                Log a new batch of items arriving in your inventory. A new batch ID (and QR code) will be generated.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-3">
-                <Label htmlFor="product-in">Product</Label>
-                <Select
-                  value={incomingProduct}
-                  onValueChange={setIncomingProduct}
-                >
-                  <SelectTrigger id="product-in" aria-label="Select product">
-                    <SelectValue placeholder="Select a product" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {products.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-3">
-                  <Label htmlFor="quantity-in">Quantity</Label>
-                  <Input
-                    id="quantity-in"
-                    type="number"
-                    placeholder="0"
-                    value={incomingQty}
-                    onChange={(e) => setIncomingQty(e.target.value)}
+            <Form {...incomingForm}>
+              <form onSubmit={incomingForm.handleSubmit(onIncomingSubmit)}>
+                <CardHeader>
+                  <CardTitle>Record Incoming Stock</CardTitle>
+                  <CardDescription>
+                    Log a new batch of items arriving in your inventory. A new batch ID (and QR code) will be generated.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <FormField
+                    control={incomingForm.control}
+                    name="productId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Product</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select a product" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {products.map((p) => (
+                              <SelectItem key={p.id} value={p.id}>
+                                {p.name} ({p.sku})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
                   />
-                </div>
-              <div className="flex items-center gap-4 pt-4">
-                <QrCodeIcon className="w-24 h-24 text-muted-foreground" />
-                <p className="text-sm text-muted-foreground">
-                  A unique QR code for this batch will be generated upon saving.
-                </p>
-              </div>
-            </CardContent>
-            <CardFooter>
-              <Button onClick={handleSaveIncoming} disabled={isSavingIn}>
-                {isSavingIn && (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                )}
-                Save Incoming Batch
-              </Button>
-            </CardFooter>
+                  <FormField
+                    control={incomingForm.control}
+                    name="quantity"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Quantity</FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="0" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div className="flex items-center gap-4 pt-4">
+                    <QrCodeIcon className="w-24 h-24 text-muted-foreground" />
+                    <p className="text-sm text-muted-foreground">
+                      A unique QR code for this batch will be generated upon saving.
+                    </p>
+                  </div>
+                </CardContent>
+                <CardFooter>
+                  <Button type="submit" disabled={incomingForm.formState.isSubmitting}>
+                    {incomingForm.formState.isSubmitting && (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    )}
+                    Save Incoming Batch
+                  </Button>
+                </CardFooter>
+              </form>
+            </Form>
           </Card>
         </TabsContent>
         <TabsContent value="outgoing">
           <Card>
-            <CardHeader>
-              <CardTitle>Record Outgoing Stock</CardTitle>
-              <CardDescription>
-                Log items leaving your inventory. Scan or select a batch to
-                begin.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-3">
-                <Label htmlFor="product-out">Product Batch</Label>
-                <div className="flex gap-2">
-                  <Select value={outgoingBatch} onValueChange={setOutgoingBatch}>
-                    <SelectTrigger id="product-out" aria-label="Select batch">
-                      <SelectValue placeholder="Scan QR or select a batch" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {batches.map((b) => {
-                        const product = products.find(
-                          (p) => p.id === b.productId
-                        );
-                        if (b.remainingQuantity <= 0) return null; // Don't show empty batches
-                        return (
-                          <SelectItem key={b.id} value={b.id}>
-                            {product?.name} - Batch: {b.id.substring(0, 8)}...
-                            (Qty: {b.remainingQuantity}, Received:{' '}
-                            {format(b.receivedDate, 'PP')})
-                          </SelectItem>
-                        );
-                      })}
-                    </SelectContent>
-                  </Select>
-                  <Button variant="outline" size="icon" onClick={handleScan}>
-                    <ScanLine className="h-4 w-4" />
+            <Form {...outgoingForm}>
+              <form onSubmit={outgoingForm.handleSubmit(onOutgoingSubmit)}>
+                <CardHeader>
+                  <CardTitle>Record Outgoing Stock</CardTitle>
+                  <CardDescription>
+                    Log items leaving your inventory. Scan or select a batch to
+                    begin.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <FormField
+                    control={outgoingForm.control}
+                    name="batchId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Product Batch</FormLabel>
+                        <div className="flex gap-2">
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Scan QR or select a batch" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {batches.map((b) => {
+                              const product = products.find(
+                                (p) => p.id === b.productId
+                              );
+                              if (b.remainingQuantity <= 0) return null; // Don't show empty batches
+                              return (
+                                <SelectItem key={b.id} value={b.id}>
+                                  {product?.name} - Batch: {b.id.substring(0, 8)}...
+                                  (Qty: {b.remainingQuantity}, Received:{' '}
+                                  {format(b.receivedDate, 'PP')})
+                                </SelectItem>
+                              );
+                            })}
+                          </SelectContent>
+                        </Select>
+                        <Button type="button" variant="outline" size="icon" onClick={handleScan}>
+                            <ScanLine className="h-4 w-4" />
+                        </Button>
+                        </div>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={outgoingForm.control}
+                    name="quantity"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Quantity</FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="0" {...field} 
+                            max={selectedBatchForOutgoing?.remainingQuantity}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </CardContent>
+                <CardFooter>
+                  <Button type="submit" disabled={outgoingForm.formState.isSubmitting}>
+                    {outgoingForm.formState.isSubmitting && (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    )}
+                    Save Outgoing Stock
                   </Button>
-                </div>
-              </div>
-              <div className="grid gap-3">
-                <Label htmlFor="quantity-out">Quantity</Label>
-                <Input
-                  id="quantity-out"
-                  type="number"
-                  placeholder="0"
-                  value={outgoingQty}
-                  onChange={(e) => setOutgoingQty(e.target.value)}
-                />
-              </div>
-            </CardContent>
-            <CardFooter>
-              <Button onClick={handleSaveOutgoing} disabled={isSavingOut}>
-                 {isSavingOut && (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                )}
-                Save Outgoing Stock
-              </Button>
-            </CardFooter>
+                </CardFooter>
+              </form>
+            </Form>
           </Card>
         </TabsContent>
         <Card className="mt-6">
@@ -510,7 +541,6 @@ export function StockClient({
                         {movement.quantity} {product?.unit}
                       </TableCell>
                        <TableCell className="hidden md:table-cell">
-                        {/* In a real app, you'd fetch user details based on movement.userId */}
                         {movement.userId.substring(0,8)}...
                       </TableCell>
                       <TableCell className="text-right">

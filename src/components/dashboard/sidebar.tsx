@@ -21,6 +21,7 @@ import {
   Settings,
   HelpCircle,
   Activity,
+  User as UserIcon,
 } from "lucide-react";
 import type { User } from '@/lib/types';
 
@@ -34,6 +35,11 @@ const menuItems = [
   { href: "/analysis", label: "Analysis", icon: Activity, adminOnly: true },
 ];
 
+const bottomMenuItems = [
+    // We add profile here but hide it, so the Dropdown from the header is the main entry point
+    { href: "/profile", label: "Profile", icon: UserIcon, adminOnly: false, hidden: true },
+]
+
 interface AppSidebarProps {
     currentUser: User | null;
 }
@@ -43,6 +49,8 @@ export function AppSidebar({ currentUser }: AppSidebarProps) {
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
   const visibleMenuItems = menuItems.filter(item => !item.adminOnly || isCurrentUserAdmin);
+  const visibleBottomMenuItems = bottomMenuItems.filter(item => (!item.adminOnly || isCurrentUserAdmin) && !item.hidden);
+
 
   return (
     <Sidebar>
@@ -66,6 +74,20 @@ export function AppSidebar({ currentUser }: AppSidebarProps) {
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
+        ))}
+        {visibleBottomMenuItems.map((item) => (
+            <SidebarMenuItem key={item.href} className="mt-auto">
+                <SidebarMenuButton
+                asChild
+                isActive={pathname.startsWith(item.href)}
+                tooltip={item.label}
+                >
+                <Link href={item.href}>
+                    <item.icon />
+                    <span>{item.label}</span>
+                </Link>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
         ))}
       </SidebarMenu>
       <SidebarFooter>
