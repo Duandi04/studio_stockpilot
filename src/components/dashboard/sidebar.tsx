@@ -28,7 +28,7 @@ import type { User } from '@/lib/types';
 const menuItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, adminOnly: false },
   { href: "/products", label: "Products", icon: Boxes, adminOnly: false },
-  { href: "/stock", label: "Stock Movements", icon: ArrowRightLeft, adminOnly: true },
+  { href: "/stock-management", label: "Stock Movements", icon: ArrowRightLeft, adminOnly: true },
   { href: "/users", label: "User Management", icon: Users, adminOnly: true },
   { href: "/forecasting", label: "Forecasting", icon: LineChart, adminOnly: false },
   { href: "/analysis", label: "Analysis", icon: Activity, adminOnly: true },
