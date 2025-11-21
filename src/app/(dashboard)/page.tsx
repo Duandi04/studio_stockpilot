@@ -96,35 +96,37 @@ export default function DashboardPage() {
   );
   const { data: allUsers, isLoading: areAllUsersLoading } = useCollection<User>(allUsersQuery);
 
+  // IMPORTANT: collectionGroup queries are expensive and should be protected by security rules.
+  // We only run these queries if the user is an admin.
   const incomingMovementsQuery = useMemoFirebase(
     () =>
-      firestore
+      firestore && isCurrentUserAdmin
         ? query(
             collectionGroup(firestore, 'incoming_stock'),
             orderBy('receivedDate', 'desc'),
             limit(5)
           )
         : null,
-    [firestore]
+    [firestore, isCurrentUserAdmin]
   );
   const { data: incomingMovements, isLoading: incomingLoading } = useCollection<StockMovement>(incomingMovementsQuery);
 
   const outgoingMovementsQuery = useMemoFirebase(
     () =>
-      firestore
+      firestore && isCurrentUserAdmin
         ? query(
             collectionGroup(firestore, 'outgoing_stock'),
             orderBy('shippedDate', 'desc'),
             limit(5)
           )
         : null,
-    [firestore]
+    [firestore, isCurrentUserAdmin]
   );
   const { data: outgoingMovements, isLoading: outgoingLoading } = useCollection<StockMovement>(outgoingMovementsQuery);
 
 
   const stockMovements = useMemo(() => {
-    if (!incomingMovements || !outgoingMovements) return [];
+    if (!isCurrentUserAdmin || !incomingMovements || !outgoingMovements) return [];
     
     const combined = [
         ...incomingMovements.map(m => ({ ...m, type: 'in' as const, date: m.receivedDate })),
@@ -135,18 +137,18 @@ export default function DashboardPage() {
 
     return combined.slice(0, 5);
 
-  }, [incomingMovements, outgoingMovements]);
+  }, [isCurrentUserAdmin, incomingMovements, outgoingMovements]);
 
 
   const lowStockProducts =
     products?.filter((p) => p.stockLevel < p.safetyStock).length ?? 0;
 
-  const isLoading = productsLoading || isCurrentUserLoading || incomingLoading || outgoingLoading;
+  const isLoading = productsLoading || isCurrentUserLoading || (isCurrentUserAdmin && (incomingLoading || outgoingLoading));
 
   return (
     <>
       <PageHeader
-        title="Welcome to StockPilot"
+        title={`Welcome, ${currentUser?.firstName || 'User'}`}
         description="Here's a snapshot of your inventory."
       />
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -178,14 +180,20 @@ export default function DashboardPage() {
           <CardHeader>
             <CardTitle>Stock Movements Overview</CardTitle>
             <CardDescription>
-              Incoming vs. Outgoing stock for the last 6 months.
+              {isCurrentUserAdmin ? "Incoming vs. Outgoing stock for the last 6 months." : "Detailed analytics available for admin users."}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-[300px]" />
+            {isCurrentUserAdmin ? (
+               isLoading ? (
+                <Skeleton className="h-[300px]" />
+              ) : (
+                <StockMovementsChart />
+              )
             ) : (
-              <StockMovementsChart />
+              <div className="h-[300px] flex items-center justify-center text-center text-muted-foreground">
+                <p>Admin access required to view stock movement analytics.</p>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -193,11 +201,15 @@ export default function DashboardPage() {
           <CardHeader>
             <CardTitle>Recent Transactions</CardTitle>
             <CardDescription>
-              A log of the most recent stock movements.
+              {isCurrentUserAdmin ? "A log of the most recent stock movements." : "Admin access required to view transactions."}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
+            {!isCurrentUserAdmin ? (
+               <div className="h-[200px] flex items-center justify-center text-center text-muted-foreground">
+                <p>Admin access required to view transaction history.</p>
+              </div>
+            ) : isLoading ? (
               <div className="space-y-4">
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
@@ -205,6 +217,10 @@ export default function DashboardPage() {
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
               </div>
+            ) : stockMovements.length === 0 ? (
+                <div className="h-[200px] flex items-center justify-center text-center text-muted-foreground">
+                    <p>No recent transactions found.</p>
+                </div>
             ) : (
               <Table>
                 <TableHeader>
