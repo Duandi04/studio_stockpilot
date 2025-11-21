@@ -3,11 +3,12 @@ import { PageHeader } from '@/components/page-header';
 import { UsersClient } from './users-client';
 import {
   useCollection,
+  useDoc,
   useFirestore,
   useMemoFirebase,
   useUser,
 } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, doc } from 'firebase/firestore';
 import type { User } from '@/lib/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ShieldAlert } from 'lucide-react';
@@ -18,19 +19,24 @@ export default function UsersPage() {
   const firestore = useFirestore();
   const { user: authUser, isUserLoading: isAuthUserLoading } = useUser();
 
-  // This query will be used to get the current user's profile to check their role.
-  // It fetches a single document, which is allowed by the security rules.
+  // Step 1: Fetch ONLY the current user's document to check their role.
+  const currentUserDocRef = useMemoFirebase(
+    () => (firestore && authUser?.uid ? doc(firestore, 'users', authUser.uid) : null),
+    [firestore, authUser]
+  );
+  const { data: currentUser, isLoading: isCurrentUserLoading } = useDoc<User>(currentUserDocRef);
+
+  const isCurrentUserAdmin = currentUser?.role === 'Admin';
+
+  // Step 2: Fetch all users ONLY if the current user is an admin.
   const allUsersQuery = useMemoFirebase(
-    () => (firestore ? collection(firestore, 'users') : null),
-    [firestore]
+    () => (firestore && isCurrentUserAdmin ? collection(firestore, 'users') : null),
+    [firestore, isCurrentUserAdmin]
   );
   const { data: allUsers, isLoading: areAllUsersLoading } =
     useCollection<User>(allUsersQuery);
 
-  const currentUser = useMemo(() => allUsers?.find((u) => u.id === authUser?.uid), [allUsers, authUser]);
-  const isCurrentUserAdmin = currentUser?.role === 'Admin';
-  
-  const isLoading = isAuthUserLoading || areAllUsersLoading;
+  const isLoading = isAuthUserLoading || isCurrentUserLoading;
 
   if (isLoading) {
     return (
@@ -39,10 +45,7 @@ export default function UsersPage() {
           title="User Management"
           description="Manage user accounts and their roles in the system."
         />
-        <div className="flex justify-end mb-4">
-          <Skeleton className="h-8 w-24" />
-        </div>
-        <Skeleton className="h-[300px] w-full" />
+        <Skeleton className="h-[300px] w-full mt-4" />
       </>
     );
   }
@@ -66,14 +69,23 @@ export default function UsersPage() {
     );
   }
   
-  // Admins will see the user list. The `allUsers` data is already loaded.
+  // Admins will see the user list.
   return (
     <>
       <PageHeader
         title="User Management"
         description="Manage user accounts and their roles in the system."
       />
-      <UsersClient users={allUsers ?? []} currentUser={currentUser!} />
+      {areAllUsersLoading ? (
+        <>
+           <div className="flex justify-end mb-4">
+            <Skeleton className="h-8 w-24" />
+          </div>
+          <Skeleton className="h-[300px] w-full" />
+        </>
+      ) : (
+        <UsersClient users={allUsers ?? []} currentUser={currentUser!} />
+      )}
     </>
   );
 }
