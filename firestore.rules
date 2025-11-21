@@ -84,8 +84,9 @@ service cloud.firestore {
      * @description Manages user profile documents.
      * @path /users/{userId}
      * @allow (create) An authenticated user creating their own profile document, where the document ID matches their UID. `auth.uid: "user_abc", path: "/users/user_abc"`
-     * @allow (get, update, delete) A user reading, modifying, or deleting their own profile. `auth.uid: "user_abc", path: "/users/user_abc"`
-     * @allow (list) An Admin user listing all user profiles. `auth.uid: "admin_user", path: "/users"`
+     * @allow (get) A user reading their own profile. `auth.uid: "user_abc", path: "/users/user_abc"`
+     * @allow (update, delete) A user modifying or deleting their own profile. `auth.uid: "user_abc", path: "/users/user_abc"`
+     * @allow (get, list) An Admin user reading any user profile or listing all user profiles. `auth.uid: "admin_user", path: "/users"`
      * @deny (get) A user attempting to read another user's profile. `auth.uid: "user_abc", path: "/users/user_xyz"`
      * @principle Restricts access to a user's own data tree, ensuring user privacy and data isolation, with an exception for admins.
      */
@@ -93,8 +94,8 @@ service cloud.firestore {
       allow get: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
       allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isOwner(userId) && resource != null && request.resource.data.id == resource.data.id;
-      allow delete: if isOwner(userId) && resource != null;
+      allow update: if isOwner(userId) || isAdmin();
+      allow delete: if isOwner(userId) || isAdmin();
     }
 
     /**
