@@ -45,15 +45,15 @@ export default function StockMovementsPage() {
     useCollection<OutgoingStock>(outgoingStockQuery);
 
   const allMovements = useMemo(() => {
-    if (!isCurrentUserAdmin || !incomingStock || !outgoingStock) return [];
+    if (!incomingStock || !outgoingStock) return [];
     const incoming = incomingStock?.map(s => ({...s, type: 'in' as const, date: s.receivedDate })) || [];
     const outgoing = outgoingStock?.map(s => ({...s, type: 'out' as const, date: s.shippedDate })) || [];
     const combined = [...incoming, ...outgoing];
     combined.sort((a, b) => ((b.date as any)?.toDate() || 0) - ((a.date as any)?.toDate() || 0));
     return combined;
-  }, [isCurrentUserAdmin, incomingStock, outgoingStock]);
+  }, [incomingStock, outgoingStock]);
 
-  const isLoading = productsLoading || (isCurrentUserAdmin && (incomingLoading || outgoingLoading));
+  const isLoading = productsLoading || incomingLoading || outgoingLoading;
   
   if (!isCurrentUserAdmin) {
     return (

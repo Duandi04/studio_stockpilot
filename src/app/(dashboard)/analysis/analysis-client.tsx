@@ -53,7 +53,7 @@ export function AnalysisClient() {
 
   const analyzedProducts = useMemo(() => {
     // Only perform analysis if the user is an admin and data is available
-    if (!isCurrentUserAdmin || !products || !stockMovements) return [];
+    if (!products || !stockMovements) return [];
 
     return products.map((product) => {
       const movementCount = stockMovements.filter(
@@ -69,7 +69,7 @@ export function AnalysisClient() {
         status,
       };
     });
-  }, [products, stockMovements, isCurrentUserAdmin]);
+  }, [products, stockMovements]);
 
   const isLoading = productsLoading || movementsLoading;
 

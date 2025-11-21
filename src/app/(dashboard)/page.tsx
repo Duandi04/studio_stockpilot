@@ -119,7 +119,7 @@ export default function DashboardPage() {
   const { data: outgoingMovements, isLoading: outgoingLoading } = useCollection<StockMovement>(outgoingMovementsQuery);
 
   const stockMovements = useMemo(() => {
-    if (!isCurrentUserAdmin || !incomingMovements || !outgoingMovements) return [];
+    if (!incomingMovements || !outgoingMovements) return [];
     
     const combined = [
         ...incomingMovements.map(m => ({ ...m, type: 'in' as const, date: m.receivedDate })),
@@ -130,7 +130,7 @@ export default function DashboardPage() {
 
     return combined.slice(0, 5);
 
-  }, [isCurrentUserAdmin, incomingMovements, outgoingMovements]);
+  }, [incomingMovements, outgoingMovements]);
 
   const lowStockProducts =
     products?.filter((p) => p.stockLevel < p.safetyStock).length ?? 0;

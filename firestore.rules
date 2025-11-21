@@ -13,54 +13,56 @@ service cloud.firestore {
     }
     
      function isAdmin() {
-      // Check a user's role by looking at their own document.
-      // This is secure because read access to one's own doc is granted.
+      // Securely check a user's role from their own document.
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin';
      }
 
     function isCreatingOwnRecord() {
-      return request.resource.data.userId == request.auth.uid;
-    }
-    
-    function isExistingRecordOwner() {
-      return resource != null && resource.data.userId == request.auth.uid;
+      // true if the user is creating a document with their own uid
+      return request.auth.uid == request.resource.data.id;
     }
 
     /**
      * @description Manages user profile documents.
-     * @allow (read, write) Any signed-in user can create/update profiles for seeding purposes.
+     * @allow (create) Any user can create their own user document.
+     * @allow (read, update) The document owner or an Admin can perform these actions.
+     * @allow (delete) Only an Admin can delete a user document.
      * @allow (list) An Admin user can list all user profiles.
      */
     match /users/{userId} {
-      allow read, write: if isSignedIn();
+      allow create: if isSignedIn() && isOwner(userId);
+      allow read, update: if isSignedIn() && (isOwner(userId) || isAdmin());
+      allow delete: if isAdmin();
       allow list: if isAdmin();
     }
 
     /**
      * @description Manages the global product catalog.
-     * @allow (read, write) Any signed-in user can manage the entire product catalog for seeding.
+     * @allow (read) Any signed-in user can read the product catalog.
+     * @allow (write) Only Admins can write to the product catalog.
      */
     match /products/{productId} {
-      allow read, write: if isSignedIn();
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
 
       /**
        * @description Manages records of incoming stock for a specific product.
-       * @allow (read, write, list) Any signed-in user can manage incoming stock.
+       * @allow (read) Any signed-in user can read.
+       * @allow (write) Only Admins or Stock Managers can write.
        */
       match /incoming_stock/{incomingStockId} {
-        allow read, write, list: if isSignedIn();
+        allow read: if isSignedIn();
+        allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['Admin', 'Stock Manager'];
       }
 
       /**
        * @description Manages records of outgoing stock for a specific product.
-       * @allow (read, list) Any signed-in user can view outgoing stock for a product.
-       * @allow (create) A signed-in user creating a stock record for themselves.
-       * @allow (update, delete) The original creator of the record.
+       * @allow (read) Any signed-in user can read.
+       * @allow (write) Any signed-in user can record outgoing stock.
        */
       match /outgoing_stock/{outgoingStockId} {
-        allow read, list: if isSignedIn();
-        allow create: if isSignedIn() && isCreatingOwnRecord();
-        allow update, delete: if isExistingRecordOwner() || isAdmin();
+        allow read: if isSignedIn();
+        allow write: if isSignedIn();
       }
     }
     
