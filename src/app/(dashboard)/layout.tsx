@@ -36,7 +36,7 @@ export default function DashboardLayout({
     }
   }, [authUser, isAuthUserLoading, router]);
 
-  const isStillLoading = isAuthUserLoading || isCurrentUserLoading || !currentUser;
+  const isStillLoading = isAuthUserLoading || isCurrentUserLoading;
 
   if (isStillLoading) {
     return (
@@ -60,11 +60,38 @@ export default function DashboardLayout({
     );
   }
 
-  // At this point, authUser and currentUser are guaranteed to be non-null
-  // The useEffect above will handle the redirection for unauthenticated users.
-  // The loading skeleton handles the case where data is still being fetched.
-  if (!authUser || !currentUser) {
-      return null; // or a minimal loading state, though redirection should handle this.
+  // At this point, authUser is loaded. If it's null, the useEffect will redirect.
+  // If it's present but the currentUser doc doesn't exist/is loading, we might show a specific error
+  // or wait. For now, we redirect if there's no authUser, and if there is, we assume
+  // currentUser will eventually load or is null (which child components should handle).
+  if (!authUser) {
+      // This is a fallback case while redirection is in progress.
+      return null;
+  }
+  
+  if (!currentUser) {
+      // This can happen if the user is authenticated but their user document is missing in Firestore.
+      // Or it could be a brief moment before the document is fetched.
+      // We'll show the skeleton to prevent child components from breaking.
+     return (
+      <div className="flex h-screen w-full">
+        <div className="hidden md:flex flex-col w-64 border-r p-4 gap-4 bg-sidebar">
+            <Skeleton className="h-10 w-3/4" />
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+        </div>
+        <div className="flex-1 flex flex-col">
+            <div className="h-14 border-b flex items-center px-6 justify-end">
+                 <Skeleton className="h-8 w-8 rounded-full" />
+            </div>
+            <main className="flex-1 p-6">
+                <Skeleton className="h-10 w-64 mb-6" />
+                <Skeleton className="h-48 w-full" />
+            </main>
+        </div>
+      </div>
+    );
   }
 
   return (

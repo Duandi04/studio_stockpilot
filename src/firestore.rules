@@ -1,12 +1,63 @@
 
 rules_version = '2';
+
+// Helper functions to improve readability and code reuse.
+function isAuth() {
+  return request.auth != null;
+}
+function isAuthOwner(userId) {
+  return isAuth() && request.auth.uid == userId;
+}
+function getRole(userId) {
+  return get(/databases/$(database)/documents/users/$(userId)).data.role;
+}
+function isRole(userId, role) {
+  return isAuth() && getRole(userId) == role;
+}
+function isOneOfRoles(userId, roles) {
+  return isAuth() && getRole(userId) in roles;
+}
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Allow all read and write access to all documents.
-    match /{document=**} {
-      allow read, write: if true;
+    match /users/{userId} {
+      // CREATE: Allow any authenticated user to create their own profile.
+      allow create: if isAuthOwner(userId);
+      // READ: Allow authenticated users to read their own profile. Admins and Stock Managers can read any profile.
+      allow get: if isAuthOwner(userId) || isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']);
+      // UPDATE: Allow users to update their own profiles. Admins can update any profile.
+      allow update: if isAuthOwner(userId) || isRole(request.auth.uid, 'Admin');
+      // DELETE: Only Admins can delete user profiles, but not their own.
+      allow delete: if isRole(request.auth.uid, 'Admin') && request.auth.uid != userId;
+      // LIST: Only Admins and Stock Managers can list all users.
+      allow list: if isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']);
     }
 
+    match /products/{productId} {
+      // READ: Any authenticated user can view product information.
+      allow get, list: if isAuth();
+      // CREATE, UPDATE: Only Admins and Stock Managers can add or modify products.
+      allow create, update: if isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']);
+      // DELETE: Only Admins can delete products.
+      allow delete: if isRole(request.auth.uid, 'Admin');
+
+      match /incoming_stock/{incomingStockId} {
+        // READ: Admins and Stock Managers can view all incoming stock records.
+        allow get, list: if isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']);
+        // CREATE, UPDATE: Any authenticated user can record incoming stock (e.g., an Employee at a loading dock).
+        allow create, update: if isAuth();
+        // DELETE: Only Admins can delete incoming stock records.
+        allow delete: if isRole(request.auth.uid, 'Admin');
+      }
+
+      match /outgoing_stock/{outgoingStockId} {
+        // READ: Admins and Stock Managers can view all outgoing stock records.
+        allow get, list: if isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']);
+        // CREATE, UPDATE: Any authenticated user can record outgoing stock.
+        allow create, update: if isAuth();
+        // DELETE: Only Admins can delete outgoing stock records.
+        allow delete: if isRole(request.auth.uid, 'Admin');
+      }
+    }
   }
 }
