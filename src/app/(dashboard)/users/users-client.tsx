@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useAuth, useFirestore } from '@/firebase';
+import { useAuth, useFirestore, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, deleteDoc, setDoc } from 'firebase/firestore';
 
@@ -266,29 +266,29 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
 
   const handleDeleteUser = async () => {
     if (!userToDelete || !firestore) return;
-
+    
     setIsDeleting(true);
-    try {
-      // This ONLY deletes the Firestore user document.
-      // Deleting a user from Firebase Authentication requires admin privileges,
-      // which cannot be safely done from the client. This should be handled by a
-      // secure Firebase Function triggered by this Firestore document deletion.
-      await deleteDoc(doc(firestore, 'users', userToDelete.id));
+    const docRef = doc(firestore, 'users', userToDelete.id);
 
-      toast({
-        title: 'User Deleted',
-        description: `User profile for ${userToDelete.email} has been deleted from Firestore.`,
+    deleteDoc(docRef)
+      .then(() => {
+        toast({
+          title: 'User Deleted',
+          description: `User profile for ${userToDelete.email} has been deleted from Firestore.`,
+        });
+      })
+      .catch((serverError) => {
+        // This is the new, required error handling pattern.
+        const permissionError = new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'delete',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      })
+      .finally(() => {
+        setIsDeleting(false);
+        setUserToDelete(null);
       });
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: `Failed to delete user profile: ${error.message}`,
-      });
-    } finally {
-      setIsDeleting(false);
-      setUserToDelete(null);
-    }
   };
 
   return (
