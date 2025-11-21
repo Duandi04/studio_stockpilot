@@ -255,14 +255,6 @@ export default function LoginPage() {
         </form>
       </Card>
       <SeededUserAccounts />
-       <div className='text-center'>
-            <p className='text-sm text-muted-foreground'>
-                Need to seed data? Go to{' '}
-                <a href='/seeder-data' className='underline'>
-                    /seeder-data
-                </a>
-            </p>
-        </div>
     </main>
   );
 }
