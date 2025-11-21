@@ -1,0 +1,252 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user account in the StockPilot system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user entity."
+        },
+        "role": {
+          "type": "string",
+          "description": "The role of the user (Admin, Stock Manager, Employee)."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address of the user.",
+          "format": "email"
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The first name of the user."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "The last name of the user."
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "email",
+        "firstName",
+        "lastName"
+      ]
+    },
+    "Product": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Product",
+      "type": "object",
+      "description": "Represents a product in the stock management system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the product entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the product."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category of the product."
+        },
+        "sku": {
+          "type": "string",
+          "description": "The stock keeping unit of the product."
+        },
+        "unit": {
+          "type": "string",
+          "description": "The unit of measure for the product (e.g., kg, piece)."
+        },
+        "safetyStock": {
+          "type": "number",
+          "description": "The safety stock level for the product."
+        },
+        "stockLevel": {
+          "type": "number",
+          "description": "The current stock level of the product."
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "URL of the product image."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "sku",
+        "unit",
+        "safetyStock",
+        "stockLevel"
+      ]
+    },
+    "IncomingStock": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "IncomingStock",
+      "type": "object",
+      "description": "Represents a record of incoming stock.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the incoming stock record."
+        },
+        "productId": {
+          "type": "string",
+          "description": "Reference to Product. (Relationship: Product 1:N IncomingStock)"
+        },
+        "quantity": {
+          "type": "number",
+          "description": "The quantity of stock received."
+        },
+        "receivedDate": {
+          "type": "string",
+          "description": "The date the stock was received.",
+          "format": "date-time"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N IncomingStock). The user who recorded the incoming stock."
+        },
+        "qrCode": {
+          "type": "string",
+          "description": "The QR code associated with this incoming stock batch."
+        }
+      },
+      "required": [
+        "id",
+        "productId",
+        "quantity",
+        "receivedDate",
+        "userId"
+      ]
+    },
+    "OutgoingStock": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "OutgoingStock",
+      "type": "object",
+      "description": "Represents a record of outgoing stock transactions.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the outgoing stock record."
+        },
+        "productId": {
+          "type": "string",
+          "description": "Reference to Product. (Relationship: Product 1:N OutgoingStock)"
+        },
+        "quantity": {
+          "type": "number",
+          "description": "The quantity of stock shipped."
+        },
+        "shippedDate": {
+          "type": "string",
+          "description": "The date the stock was shipped.",
+          "format": "date-time"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N OutgoingStock). The user who recorded the outgoing stock."
+        },
+        "qrCode": {
+          "type": "string",
+          "description": "The QR code scanned for this outgoing stock transaction."
+        }
+      },
+      "required": [
+        "id",
+        "productId",
+        "quantity",
+        "shippedDate",
+        "userId"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user account information. Path-based ownership for user-specific data.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/products/{productId}",
+        "definition": {
+          "entityName": "Product",
+          "schema": {
+            "$ref": "#/backend/entities/Product"
+          },
+          "description": "Stores product information.",
+          "params": [
+            {
+              "name": "productId",
+              "description": "The unique identifier of the product."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/products/{productId}/incoming_stock/{incomingStockId}",
+        "definition": {
+          "entityName": "IncomingStock",
+          "schema": {
+            "$ref": "#/backend/entities/IncomingStock"
+          },
+          "description": "Stores records of incoming stock for a specific product.",
+          "params": [
+            {
+              "name": "productId",
+              "description": "The unique identifier of the product."
+            },
+            {
+              "name": "incomingStockId",
+              "description": "The unique identifier of the incoming stock record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/products/{productId}/outgoing_stock/{outgoingStockId}",
+        "definition": {
+          "entityName": "OutgoingStock",
+          "schema": {
+            "$ref": "#/backend/entities/OutgoingStock"
+          },
+          "description": "Stores records of outgoing stock for a specific product.",
+          "params": [
+            {
+              "name": "productId",
+              "description": "The unique identifier of the product."
+            },
+            {
+              "name": "outgoingStockId",
+              "description": "The unique identifier of the outgoing stock record."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to support the StockPilot application's requirements for user management, product and stock control, and QR code integration. The design emphasizes authorization independence, clarity, and predictable security rules. It uses path-based ownership for user data and denormalization of authorization data to prevent reliance on `get()` calls in security rules.\n\n*   **User Management:** User data is stored in `/users/{userId}`, enabling simple ownership-based security rules. Roles are directly stored in each user document, following the DBAC principle.\n*   **Product Management:** Products are stored in the `/products` collection. The `Product` collection does not have user-specific access controls and can be queried globally.\n*   **Stock Management:** Incoming and outgoing stock records are stored within the respective collections `/products/{productId}/incoming_stock/{incomingStockId}` and `/products/{productId}/outgoing_stock/{outgoingStockId}`. The `productId` is embedded within the path to make it easy to retrieve by product.\n\nThis structure achieves **Authorization Independence** by avoiding `get()` calls in security rules. User roles are stored directly in the `/users/{userId}` document. Stock records are associated with a product and user, so authorization can be checked against the user's role and the product's attributes (if needed, these can be denormalized into the stock records themselves).\n\nTo support the required **QAPs (Rules are not Filters)**:\n\n*   The segregation of user data into `/users/{userId}` enables secure `list` operations since each collection has a homogeneous security posture.\n*   Stock records are separated into `incoming_stock` and `outgoing_stock` subcollections. Listing records requires the proper product to exist.\n\nThis structure supports the integrity of ownership, timestamps, and denormalized data by enforcing strict naming conventions and explicit state modeling."
+  }
+}

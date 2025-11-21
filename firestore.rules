@@ -1,0 +1,134 @@
+/**
+ * Core Philosophy: This ruleset enforces a security model where user-specific data is strictly
+ * owned, while business-critical data (like products and stock levels) is collaboratively managed
+ * by any authenticated user. The primary goal is to ensure that users can only manage their own
+ * profiles, but any trusted employee using the app can contribute to managing the product and
+ * stock inventory.
+ *
+ * Data Structure:
+ * - /users/{userId}: Contains private user profiles, accessible only by the owner.
+ * - /products/{productId}: A top-level collection for all products in the system.
+ * - /products/{productId}/incoming_stock/{...}: Subcollection for incoming stock records.
+ * - /products/{productId}/outgoing_stock/{...}: Subcollection for outgoing stock records.
+ *
+ * Key Security Decisions:
+ * - User Isolation: Users can create, read, update, and delete their own /users/{userId} document,
+ *   but they cannot see or interact with any other user's document. Listing users is disabled.
+ * - Collaborative Inventory: Any user who is signed in is considered a trusted operator. They are
+ *   granted read and write access to the global /products collection and all stock subcollections.
+ *   This facilitates a flexible, team-based approach to inventory management.
+ * - Creator-Owned Records: While any signed-in user can read all stock records, write operations
+ *   (update, delete) are restricted to the original user who created the record, identified by the
+ *   `userId` field within the stock document.
+ * - No Public Access: Unauthenticated access is denied for the entire database.
+ *
+ * Denormalization for Authorization:
+ * To ensure fast and simple authorization, stock records (`IncomingStock`, `OutgoingStock`) must
+ * contain a `userId` field. This field is used to verify ownership for update and delete operations
+ * without needing to perform slow and costly `get()` calls to other documents.
+ *
+ * Structural Segregation:
+ * The data model naturally separates user-private data (/users) from shared business data (/products),
+ * which simplifies security rules and allows for secure list operations on the products and stock
+ * collections without risk of exposing private information.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper Functions
+    /**
+     * Checks if a user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the currently authenticated user's UID matches the provided userId.
+     * Used for path-based ownership rules (e.g., /users/{userId}).
+     */
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    /**
+     * Validates that the user creating a new record is setting the ownership
+     * field (`userId`) to their own UID.
+     */
+    function isCreatingOwnRecord() {
+      return request.resource.data.userId == request.auth.uid;
+    }
+    
+    /**
+     * Checks if the document exists and if the authenticated user is the owner
+     * based on the `userId` field within the document's data.
+     * Used for update/delete operations on data like stock records.
+     */
+    function isExistingRecordOwner() {
+      return resource != null && resource.data.userId == request.auth.uid;
+    }
+
+    /**
+     * @description Manages user profile documents.
+     * @path /users/{userId}
+     * @allow (create) An authenticated user creating their own profile document, where the document ID matches their UID. `auth.uid: "user_abc", path: "/users/user_abc"`
+     * @allow (get, update, delete) A user reading, modifying, or deleting their own profile. `auth.uid: "user_abc", path: "/users/user_abc"`
+     * @deny (list) Any user attempting to list all user profiles. `auth.uid: "user_abc", path: "/users"`
+     * @deny (get) A user attempting to read another user's profile. `auth.uid: "user_abc", path: "/users/user_xyz"`
+     * @principle Restricts access to a user's own data tree, ensuring user privacy and data isolation.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isOwner(userId) && resource != null && request.resource.data.id == resource.data.id;
+      allow delete: if isOwner(userId) && resource != null;
+    }
+
+    /**
+     * @description Manages the global product catalog.
+     * @path /products/{productId}
+     * @allow (get, list, create, update, delete) Any signed-in user can manage the entire product catalog. `auth.uid: "any_user", op: any`
+     * @deny (get, list, create, update, delete) Any unauthenticated user. `auth: null, op: any`
+     * @principle Provides collaborative, authenticated-only access to shared business data. All trusted employees can manage inventory.
+     */
+    match /products/{productId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.id == productId;
+      allow update, delete: if isSignedIn() && resource != null;
+
+      /**
+       * @description Manages records of incoming stock for a specific product.
+       * @path /products/{productId}/incoming_stock/{incomingStockId}
+       * @allow (get, list) Any signed-in user can view all incoming stock records. `auth.uid: "any_user", op: get`
+       * @allow (create) A signed-in user creating a stock record where the `userId` field matches their own UID. `auth.uid: "user_abc", data: { userId: "user_abc", ... }`
+       * @allow (update, delete) The original creator of a stock record modifying or deleting it. `auth.uid: "user_abc", existingDoc: { userId: "user_abc", ... }`
+       * @deny (update, delete) A user attempting to modify a stock record created by someone else. `auth.uid: "user_xyz", existingDoc: { userId: "user_abc", ... }`
+       * @principle Enforces creator ownership for writes on shared data, ensuring accountability for inventory changes.
+       */
+      match /incoming_stock/{incomingStockId} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() && isCreatingOwnRecord() && request.resource.data.productId == productId;
+        allow update: if isExistingRecordOwner() && request.resource.data.userId == resource.data.userId && request.resource.data.productId == resource.data.productId;
+        allow delete: if isExistingRecordOwner();
+      }
+
+      /**
+       * @description Manages records of outgoing stock for a specific product.
+       * @path /products/{productId}/outgoing_stock/{outgoingStockId}
+       * @allow (get, list) Any signed-in user can view all outgoing stock records. `auth.uid: "any_user", op: get`
+       * @allow (create) A signed-in user creating a stock record where the `userId` field matches their own UID. `auth.uid: "user_abc", data: { userId: "user_abc", ... }`
+       * @allow (update, delete) The original creator of a stock record modifying or deleting it. `auth.uid: "user_abc", existingDoc: { userId: "user_abc", ... }`
+       * @deny (update, delete) A user attempting to modify a stock record created by someone else. `auth.uid: "user_xyz", existingDoc: { userId: "user_abc", ... }`
+       * @principle Enforces creator ownership for writes on shared data, ensuring accountability for inventory changes.
+       */
+      match /outgoing_stock/{outgoingStockId} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() && isCreatingOwnRecord() && request.resource.data.productId == productId;
+        allow update: if isExistingRecordOwner() && request.resource.data.userId == resource.data.userId && request.resource.data.productId == resource.data.productId;
+        allow delete: if isExistingRecordOwner();
+      }
+    }
+  }
+}
