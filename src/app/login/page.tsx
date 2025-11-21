@@ -6,19 +6,9 @@ import { useRouter } from 'next/navigation';
 import {
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
-  createUserWithEmailAndPassword,
-  signOut,
 } from 'firebase/auth';
 import type { FirebaseError } from 'firebase/app';
-import { useAuth, useUser, useFirestore } from '@/firebase';
-import {
-  doc,
-  setDoc,
-  writeBatch,
-  collection,
-  getDocs,
-  serverTimestamp,
-} from 'firebase/firestore';
+import { useAuth, useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -32,7 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Warehouse, Copy, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
-import { users as mockUsers, initialProducts } from '@/lib/data';
+import { users as mockUsers } from '@/lib/data';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const MOCK_PASSWORD = 'password123';
@@ -89,11 +79,9 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [isSeeding, setIsSeeding] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const auth = useAuth();
-  const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
@@ -105,103 +93,6 @@ export default function LoginPage() {
     }
   }, [user, isUserLoading, router]);
 
-  useEffect(() => {
-    const seedDatabase = async () => {
-      if (!auth || !firestore) return;
-      
-      console.log('Checking if seeding is required...');
-
-      // A simple way to check if seeding has likely run is to see if the products collection is populated.
-      const productsSnapshot = await getDocs(collection(firestore, 'products'));
-      if (!productsSnapshot.empty) {
-          console.log('Products collection is not empty. Seeding is not required.');
-          setIsSeeding(false);
-          return;
-      }
-      
-      setIsSeeding(true);
-      console.log('Starting database seeding...');
-      
-      try {
-        // --- Seed Users ---
-        for (const userData of mockUsers) {
-          try {
-            console.log(`Attempting to create auth user and Firestore doc for: ${userData.email}`);
-            const userCredential = await createUserWithEmailAndPassword(
-              auth,
-              userData.email,
-              MOCK_PASSWORD
-            );
-            const { user: newUser } = userCredential;
-            
-            // Now that we are authenticated as the new user, we can create their doc.
-            await setDoc(doc(firestore, 'users', newUser.uid), {
-              id: newUser.uid,
-              email: userData.email,
-              firstName: userData.firstName,
-              lastName: userData.lastName,
-              role: userData.role,
-              avatar: `https://i.pravatar.cc/150?u=${newUser.uid}`,
-            });
-
-            // Sign out to create the next user
-            await signOut(auth);
-          } catch (error: any) {
-             if (error.code === 'auth/email-already-in-use') {
-                console.log(`User ${userData.email} already exists. Skipping.`);
-             } else {
-                throw error; // Re-throw other errors
-             }
-          }
-        }
-        
-        // --- Seed Products ---
-        console.log("Seeding products...");
-        const batch = writeBatch(firestore);
-        
-        for (const productData of initialProducts) {
-          const productRef = doc(collection(firestore, 'products'));
-          const productId = productRef.id;
-          const initialStock = Math.floor(Math.random() * 100) + 20;
-
-          batch.set(productRef, {
-            id: productId,
-            ...productData,
-            stockLevel: initialStock,
-            imageUrl: `https://picsum.photos/seed/${productId}/400/400`,
-            imageHint: productData.category.toLowerCase(),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-
-          const incomingStockRef = doc(collection(firestore, `products/${productId}/incoming_stock`));
-          batch.set(incomingStockRef, {
-            id: incomingStockRef.id,
-            productId: productId,
-            quantity: initialStock,
-            receivedDate: serverTimestamp(),
-            userId: 'system-seed',
-            qrCode: incomingStockRef.id,
-          });
-        }
-        await batch.commit();
-        console.log("Finished seeding products and initial stock.");
-
-      } catch (seedError) {
-        console.error("An error occurred during seeding:", seedError);
-      } finally {
-        if (auth.currentUser) {
-            await signOut(auth);
-        }
-        console.log('Database seeding process complete.');
-        setIsSeeding(false);
-      }
-    };
-
-    if (auth && firestore) {
-        seedDatabase();
-    }
-  }, [auth, firestore]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -287,9 +178,7 @@ export default function LoginPage() {
           </div>
           <CardTitle className="text-2xl">Welcome to StockPilot</CardTitle>
           <CardDescription>
-            {isSeeding
-              ? 'Seeding database...'
-              : 'Enter your credentials to access your account.'}
+            Enter your credentials to access your account.
           </CardDescription>
         </CardHeader>
         <form onSubmit={handleLogin}>
@@ -355,19 +244,25 @@ export default function LoginPage() {
             <Button
               type="submit"
               className="w-full"
-              disabled={isLoading || isSeeding}
+              disabled={isLoading}
             >
-              {(isLoading || isSeeding) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isLoading
                 ? 'Signing In...'
-                : isSeeding
-                ? 'Please wait...'
                 : 'Sign In'}
             </Button>
           </CardFooter>
         </form>
       </Card>
-      {!isSeeding && <SeededUserAccounts />}
+      <SeededUserAccounts />
+       <div className='text-center'>
+            <p className='text-sm text-muted-foreground'>
+                Need to seed data? Go to{' '}
+                <a href='/seeder-data' className='underline'>
+                    /seeder-data
+                </a>
+            </p>
+        </div>
     </main>
   );
 }
