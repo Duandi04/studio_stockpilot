@@ -31,29 +31,29 @@ export default function StockMovementsPage() {
     useCollection<Product>(productsQuery);
 
   const incomingStockQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? query(collectionGroup(firestore, 'incoming_stock'), orderBy('receivedDate', 'desc')) : null),
-    [firestore, isCurrentUserAdmin]
+    () => (firestore && currentUser ? query(collectionGroup(firestore, 'incoming_stock'), orderBy('receivedDate', 'desc')) : null),
+    [firestore, currentUser]
   );
   const { data: incomingStock, isLoading: incomingLoading } =
     useCollection<IncomingStock>(incomingStockQuery);
     
   const outgoingStockQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? query(collectionGroup(firestore, 'outgoing_stock'), orderBy('shippedDate', 'desc')) : null),
-    [firestore, isCurrentUserAdmin]
+    () => (firestore && currentUser ? query(collectionGroup(firestore, 'outgoing_stock'), orderBy('shippedDate', 'desc')) : null),
+    [firestore, currentUser]
   );
   const { data: outgoingStock, isLoading: outgoingLoading } =
     useCollection<OutgoingStock>(outgoingStockQuery);
 
   const allMovements = useMemo(() => {
-    if (!incomingStock || !outgoingStock) return [];
+    if (!isCurrentUserAdmin || !incomingStock || !outgoingStock) return [];
     const incoming = incomingStock?.map(s => ({...s, type: 'in' as const, date: s.receivedDate })) || [];
     const outgoing = outgoingStock?.map(s => ({...s, type: 'out' as const, date: s.shippedDate })) || [];
     const combined = [...incoming, ...outgoing];
     combined.sort((a, b) => ((b.date as any)?.toDate() || 0) - ((a.date as any)?.toDate() || 0));
     return combined;
-  }, [incomingStock, outgoingStock]);
+  }, [incomingStock, outgoingStock, isCurrentUserAdmin]);
 
-  const isLoading = productsLoading || incomingLoading || outgoingLoading;
+  const isLoading = productsLoading || (isCurrentUserAdmin && (incomingLoading || outgoingLoading));
   
   if (!isCurrentUserAdmin) {
     return (

@@ -44,8 +44,8 @@ export function AnalysisClient() {
     useCollection<Product>(productsQuery);
 
   const outgoingStockQuery = useMemoFirebase(
-    () => (firestore ? collectionGroup(firestore, "outgoing_stock") : null),
-    [firestore]
+    () => (firestore && currentUser ? collectionGroup(firestore, "outgoing_stock") : null),
+    [firestore, currentUser]
   );
   const { data: stockMovements, isLoading: movementsLoading } =
     useCollection<OutgoingStock>(outgoingStockQuery);
