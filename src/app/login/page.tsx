@@ -21,59 +21,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Warehouse, Copy, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
-import { users as mockUsers } from '@/lib/data';
+import { Warehouse, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-
-const MOCK_PASSWORD = 'password123';
-
-function SeededUserAccounts() {
-  const { toast } = useToast();
-
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    toast({
-      title: 'Copied!',
-      description: `${text} copied to clipboard.`,
-    });
-  };
-
-  return (
-    <Card className="w-full max-w-sm">
-      <CardHeader>
-        <CardTitle className="text-lg">Test Accounts</CardTitle>
-        <CardDescription>
-          Use these pre-seeded accounts to test different roles. The password
-          for all accounts is:{' '}
-          <code className="font-mono bg-muted p-1 rounded">
-            {MOCK_PASSWORD}
-          </code>
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        {mockUsers.map((user) => (
-          <div key={user.email} className="flex items-center justify-between">
-            <div>
-              <p className="font-semibold">
-                {user.firstName} {user.lastName}
-              </p>
-              <p className="text-sm text-muted-foreground">{user.email}</p>
-              <p className="text-xs text-muted-foreground">Role: {user.role}</p>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => handleCopy(user.email)}
-              aria-label={`Copy ${user.email}`}
-            >
-              <Copy className="h-4 w-4" />
-            </Button>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -254,7 +203,6 @@ export default function LoginPage() {
           </CardFooter>
         </form>
       </Card>
-      <SeededUserAccounts />
     </main>
   );
 }
