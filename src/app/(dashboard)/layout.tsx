@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
@@ -11,7 +11,6 @@ import { AppSidebar } from '@/components/dashboard/sidebar';
 import { Header } from '@/components/dashboard/header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSessionTimeout } from '@/hooks/use-session-timeout';
-import React from 'react';
 
 export default function DashboardLayout({
   children,
@@ -28,8 +27,6 @@ export default function DashboardLayout({
     [firestore, authUser]
   );
   const { data: currentUser, isLoading: isCurrentUserLoading } = useDoc<User>(currentUserDocRef);
-  
-  const isLoading = isAuthUserLoading || isCurrentUserLoading;
 
   useEffect(() => {
     // Redirect to login if auth check is done and there's no authenticated user.
@@ -38,20 +35,14 @@ export default function DashboardLayout({
     }
   }, [authUser, isAuthUserLoading, router]);
 
-  // This check handles the case where a user is authenticated but their document
-  // in Firestore might be missing.
-  useEffect(() => {
-    if (!isLoading && authUser && !currentUser) {
-       console.warn(`User ${authUser.uid} is authenticated, but no user document was found.`);
-       // Optional: You could sign them out here or show a specific error page.
-       // For now, we allow them to stay, but dashboard components will be limited.
-    }
-  }, [isLoading, authUser, currentUser, router]);
+  // This is the critical loading state check. We wait for BOTH auth and the user's Firestore doc to load.
+  // If we are done loading auth but the Firestore doc is still loading, we continue to show the skeleton.
+  const isStillLoading = isAuthUserLoading || (authUser && isCurrentUserLoading);
 
-  if (isLoading || !authUser) {
+  if (isStillLoading) {
     return (
       <div className="flex h-screen w-full">
-        <div className="hidden md:flex flex-col w-64 border-r p-4 gap-4">
+        <div className="hidden md:flex flex-col w-64 border-r p-4 gap-4 bg-sidebar">
             <Skeleton className="h-10 w-3/4" />
             <Skeleton className="h-8 w-full" />
             <Skeleton className="h-8 w-full" />
@@ -69,11 +60,28 @@ export default function DashboardLayout({
       </div>
     );
   }
+
+  // If loading is finished, but we still don't have an authUser, redirect.
+  // This handles the logout case.
+  if (!authUser) {
+      // The useEffect above will handle the redirection.
+      // Returning a loader here prevents a flash of content.
+      return (
+         <div className="flex h-screen w-full items-center justify-center">
+            <Skeleton className="h-32 w-full max-w-md" />
+         </div>
+      )
+  }
   
-  // Pass the loaded currentUser down to the children pages
+  // If authUser exists but the Firestore document doesn't, it's a valid state,
+  // but currentUser will be null. Components should handle this gracefully.
+
+  // Pass the fully loaded currentUser down to all children pages.
   const childrenWithProps = React.Children.map(children, child => {
     if (React.isValidElement(child)) {
-      return React.cloneElement(child, { currentUser } as { currentUser: User | null });
+      // Clone the element and add the currentUser prop.
+      // The 'as any' is a safe cast here because we are controlling the props.
+      return React.cloneElement(child, { currentUser } as any);
     }
     return child;
   });

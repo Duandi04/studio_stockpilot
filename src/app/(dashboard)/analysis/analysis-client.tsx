@@ -22,9 +22,6 @@ import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { collection, collectionGroup } from "firebase/firestore";
 import type { Product, OutgoingStock, User } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { ShieldAlert } from "lucide-react";
-
 
 // Define a simple threshold for classification
 const FAST_MOVING_THRESHOLD = 5; // More than 5 "out" movements
@@ -57,7 +54,7 @@ export function AnalysisClient({ currentUser }: AnalysisClientProps) {
     useCollection<OutgoingStock>(outgoingStockQuery);
 
   const analyzedProducts = useMemo(() => {
-    if (!products || !stockMovements || !isCurrentUserAdmin) return [];
+    if (!products || !stockMovements) return [];
 
     return products.map((product) => {
       const movementCount = stockMovements.filter(
@@ -73,11 +70,11 @@ export function AnalysisClient({ currentUser }: AnalysisClientProps) {
         status,
       };
     });
-  }, [products, stockMovements, isCurrentUserAdmin]);
+  }, [products, stockMovements]);
 
   const isLoading = productsLoading || movementsLoading;
 
-  if (isLoading && isCurrentUserAdmin) {
+  if (isLoading) {
     return (
         <div className="grid md:grid-cols-2 gap-6">
             <Card>
@@ -101,19 +98,6 @@ export function AnalysisClient({ currentUser }: AnalysisClientProps) {
         </div>
     )
   }
-  
-  if (!isCurrentUserAdmin) {
-    return (
-       <Alert variant="destructive" className="max-w-2xl mx-auto">
-         <ShieldAlert className="h-4 w-4" />
-         <AlertTitle>Access Denied</AlertTitle>
-         <AlertDescription>
-           Viewing stock analysis is restricted to Administrators.
-         </AlertDescription>
-       </Alert>
-   );
- }
-
 
   const fastMoving = analyzedProducts.filter((p) => p.status === "Fast-Moving");
   const slowMoving = analyzedProducts.filter((p) => p.status === "Slow-Moving");
