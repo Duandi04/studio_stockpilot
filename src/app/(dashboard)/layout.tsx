@@ -35,9 +35,7 @@ export default function DashboardLayout({
     }
   }, [authUser, isAuthUserLoading, router]);
 
-  // This is the critical loading state check. We wait for BOTH auth and the user's Firestore doc to load.
-  // If we are done loading auth but the Firestore doc is still loading, we continue to show the skeleton.
-  const isStillLoading = isAuthUserLoading || (authUser && isCurrentUserLoading);
+  const isStillLoading = isAuthUserLoading || isCurrentUserLoading;
 
   if (isStillLoading) {
     return (
@@ -61,11 +59,8 @@ export default function DashboardLayout({
     );
   }
 
-  // If loading is finished, but we still don't have an authUser, redirect.
-  // This handles the logout case.
   if (!authUser) {
       // The useEffect above will handle the redirection.
-      // Returning a loader here prevents a flash of content.
       return (
          <div className="flex h-screen w-full items-center justify-center">
             <Skeleton className="h-32 w-full max-w-md" />
@@ -73,14 +68,8 @@ export default function DashboardLayout({
       )
   }
   
-  // If authUser exists but the Firestore document doesn't, it's a valid state,
-  // but currentUser will be null. Components should handle this gracefully.
-
-  // Pass the fully loaded currentUser down to all children pages.
   const childrenWithProps = React.Children.map(children, child => {
     if (React.isValidElement(child)) {
-      // Clone the element and add the currentUser prop.
-      // The 'as any' is a safe cast here because we are controlling the props.
       return React.cloneElement(child, { currentUser } as any);
     }
     return child;
@@ -88,7 +77,7 @@ export default function DashboardLayout({
 
   return (
     <SidebarProvider>
-      <AppSidebar />
+      <AppSidebar currentUser={currentUser} />
       <SidebarInset>
         <Header currentUser={currentUser} />
         <main className="flex-1 p-4 sm:p-6">{childrenWithProps}</main>

@@ -54,8 +54,26 @@ export default function StockMovementsPage({ currentUser }: StockMovementsPagePr
   }, [isCurrentUserAdmin, incomingStock, outgoingStock]);
 
   const isLoading = productsLoading || (isCurrentUserAdmin && (incomingLoading || outgoingLoading));
+  
+  if (!currentUser || !isCurrentUserAdmin) {
+    return (
+     <>
+       <PageHeader
+         title="Stock Movements"
+         description="Record incoming and outgoing stock batches, and view transaction history."
+       />
+       <Alert variant="destructive" className="max-w-2xl mx-auto">
+         <ShieldAlert className="h-4 w-4" />
+         <AlertTitle>Access Denied</AlertTitle>
+         <AlertDescription>
+           Viewing and managing global stock movements is restricted to Administrators.
+         </AlertDescription>
+       </Alert>
+     </>
+   );
+ }
 
-  if (isLoading && isCurrentUserAdmin) {
+  if (isLoading) {
     return (
       <>
         <PageHeader
@@ -63,24 +81,6 @@ export default function StockMovementsPage({ currentUser }: StockMovementsPagePr
           description="Record incoming and outgoing stock batches, and view transaction history."
         />
         <Skeleton className="h-[600px] w-full" />
-      </>
-    );
-  }
-
-  if (!isCurrentUserAdmin) {
-     return (
-      <>
-        <PageHeader
-          title="Stock Movements"
-          description="Record incoming and outgoing stock batches, and view transaction history."
-        />
-        <Alert variant="destructive" className="max-w-2xl mx-auto">
-          <ShieldAlert className="h-4 w-4" />
-          <AlertTitle>Access Denied</AlertTitle>
-          <AlertDescription>
-            Viewing and managing global stock movements is restricted to Administrators.
-          </AlertDescription>
-        </Alert>
       </>
     );
   }

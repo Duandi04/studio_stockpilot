@@ -160,7 +160,7 @@ export default function DashboardPage({ currentUser }: DashboardPageProps) {
         />
         <DashboardCard
           title="Total Users"
-          value={isCurrentUserAdmin ? (allUsers?.length ?? 0) : 'N/A'}
+          value={isCurrentUserAdmin && allUsers ? allUsers.length : 'N/A'}
           description={isCurrentUserAdmin ? "Active users in the system" : "Admin view only"}
           icon={Users}
           isLoading={isCurrentUserAdmin ? areAllUsersLoading : false}

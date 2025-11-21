@@ -21,7 +21,6 @@ export default function UsersPage({ currentUser }: UsersPageProps) {
   const firestore = useFirestore();
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
-  // Fetch all users ONLY if the current user is an admin.
   const allUsersQuery = useMemoFirebase(
     () => (firestore && isCurrentUserAdmin ? collection(firestore, 'users') : null),
     [firestore, isCurrentUserAdmin]
@@ -29,7 +28,7 @@ export default function UsersPage({ currentUser }: UsersPageProps) {
   const { data: allUsers, isLoading: areAllUsersLoading } =
     useCollection<User>(allUsersQuery);
 
-  if (!isCurrentUserAdmin) {
+  if (!currentUser || !isCurrentUserAdmin) {
     return (
       <>
         <PageHeader
@@ -48,7 +47,6 @@ export default function UsersPage({ currentUser }: UsersPageProps) {
     );
   }
   
-  // Admins will see the user list.
   return (
     <>
       <PageHeader
@@ -63,7 +61,7 @@ export default function UsersPage({ currentUser }: UsersPageProps) {
           <Skeleton className="h-[300px] w-full" />
         </>
       ) : (
-        <UsersClient users={allUsers ?? []} currentUser={currentUser!} />
+        <UsersClient users={allUsers ?? []} currentUser={currentUser} />
       )}
     </>
   );

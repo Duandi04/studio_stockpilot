@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -21,18 +22,27 @@ import {
   HelpCircle,
   Activity,
 } from "lucide-react";
+import type { User } from '@/lib/types';
+
 
 const menuItems = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/products", label: "Products", icon: Boxes },
-  { href: "/stock", label: "Stock Movements", icon: ArrowRightLeft },
-  { href: "/users", label: "User Management", icon: Users },
-  { href: "/forecasting", label: "Forecasting", icon: LineChart },
-  { href: "/analysis", label: "Analysis", icon: Activity },
+  { href: "/", label: "Dashboard", icon: LayoutDashboard, adminOnly: false },
+  { href: "/products", label: "Products", icon: Boxes, adminOnly: false },
+  { href: "/stock", label: "Stock Movements", icon: ArrowRightLeft, adminOnly: true },
+  { href: "/users", label: "User Management", icon: Users, adminOnly: true },
+  { href: "/forecasting", label: "Forecasting", icon: LineChart, adminOnly: false },
+  { href: "/analysis", label: "Analysis", icon: Activity, adminOnly: true },
 ];
 
-export function AppSidebar() {
+interface AppSidebarProps {
+    currentUser: User | null;
+}
+
+export function AppSidebar({ currentUser }: AppSidebarProps) {
   const pathname = usePathname();
+  const isCurrentUserAdmin = currentUser?.role === 'Admin';
+
+  const visibleMenuItems = menuItems.filter(item => !item.adminOnly || isCurrentUserAdmin);
 
   return (
     <Sidebar>
@@ -43,7 +53,7 @@ export function AppSidebar() {
         </div>
       </SidebarHeader>
       <SidebarMenu className="flex-1">
-        {menuItems.map((item) => (
+        {visibleMenuItems.map((item) => (
           <SidebarMenuItem key={item.href}>
              <SidebarMenuButton
               asChild

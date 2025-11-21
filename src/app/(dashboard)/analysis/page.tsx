@@ -14,7 +14,7 @@ interface AnalysisPageProps {
 export default function AnalysisPage({ currentUser }: AnalysisPageProps) {
     const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
-    if (!isCurrentUserAdmin) {
+    if (!currentUser || !isCurrentUserAdmin) {
     return (
         <>
             <PageHeader
