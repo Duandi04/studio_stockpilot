@@ -246,17 +246,16 @@ export function ProductsClient({ products }: ProductsClientProps) {
 
 function BatchDetailsRow({ product }: { product: Product }) {
   const firestore = useFirestore();
-  const { currentUser } = useContext(UserContext);
 
   const batchesQuery = useMemoFirebase(
     () =>
-      firestore && currentUser
+      firestore
         ? query(
             collection(firestore, `products/${product.id}/incoming_stock`),
             orderBy('receivedDate', 'desc')
           )
         : null,
-    [firestore, currentUser, product.id]
+    [firestore, product.id]
   );
   const { data: batches, isLoading } = useCollection<IncomingStock>(batchesQuery);
 
