@@ -22,7 +22,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Warehouse, Copy } from 'lucide-react';
+import { Warehouse, Copy, Eye, EyeOff } from 'lucide-react';
 import { users as mockUsers } from '@/lib/data';
 
 const MOCK_PASSWORD = 'password123';
@@ -76,23 +76,26 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSeeding, setIsSeeding] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
   const auth = useAuth();
   const router = useRouter();
   const { toast } = useToast();
 
   useEffect(() => {
     const seedUsers = async () => {
+      if (!auth) return;
       setIsSeeding(true);
       console.log('Starting user seeding...');
       for (const user of mockUsers) {
         try {
-          // Try to sign in to check if user exists
-          await signInWithEmailAndPassword(auth, user.email, MOCK_PASSWORD);
-           console.log(`User ${user.email} already exists.`);
+          // This is a workaround to check for existence without logging in.
+          // In a real app, you might use a server-side function to check.
+          // Here, we create if we get a "user not found" error on a dummy sign-in attempt.
+          await signInWithEmailAndPassword(auth, user.email, `dummy-password-for-check-${Date.now()}`);
+          console.log(`User ${user.email} already exists.`);
         } catch (error) {
           const firebaseError = error as FirebaseError;
           if (firebaseError.code === 'auth/user-not-found' || firebaseError.code === 'auth/invalid-credential') {
-            // User does not exist, so create them
             try {
               await createUserWithEmailAndPassword(auth, user.email, MOCK_PASSWORD);
               console.log(`Successfully created user: ${user.email}`);
@@ -101,12 +104,10 @@ export default function LoginPage() {
               console.error(`Failed to create user ${user.email}:`, creationFirebaseError.message);
             }
           } else {
-             // Another error occurred during sign-in check
              console.error(`Error checking user ${user.email}:`, firebaseError.message);
           }
         }
       }
-      // Sign out any user that might have been logged in during the check
       if (auth.currentUser) {
         await auth.signOut();
       }
@@ -196,13 +197,31 @@ export default function LoginPage() {
                   Forgot password?
                 </Button>
               </div>
-              <Input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute inset-y-0 right-0 h-full w-10 text-muted-foreground"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                  <span className="sr-only">
+                    {showPassword ? 'Hide password' : 'Show password'}
+                  </span>
+                </Button>
+              </div>
             </div>
           </CardContent>
           <CardFooter>
