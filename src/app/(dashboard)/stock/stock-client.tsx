@@ -35,7 +35,7 @@ import {
 } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { products, stockMovements, productBatches } from "@/lib/data";
-import { useUser } from "@/hooks/use-user";
+import { useUser } from "@/firebase";
 import { format } from "date-fns";
 import { QrCode } from "@/components/qr-code";
 import { Download, ScanLine, FileSpreadsheet, CalendarIcon } from "lucide-react";

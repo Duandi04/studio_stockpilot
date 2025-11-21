@@ -26,13 +26,19 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useUser } from "@/hooks/use-user";
+import { useUser as useAuthUser } from "@/firebase";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { users as mockUsers } from "@/lib/data";
 
 export function UsersClient() {
-  const { user: currentUser, users } = useUser();
+  const { user: currentUser } = useAuthUser();
 
-  if (currentUser.role !== "Admin") {
+  // In a real app, you would fetch users from Firestore.
+  // For now, we continue to use mock data for the list.
+  const users = mockUsers;
+  const userRole = users.find(u => u.email === currentUser?.email)?.role;
+
+  if (userRole !== "Admin") {
     return (
       <Alert variant="destructive" className="max-w-md mx-auto">
         <ShieldAlert className="h-4 w-4" />
