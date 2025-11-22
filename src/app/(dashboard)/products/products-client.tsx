@@ -7,8 +7,6 @@ import {
   MoreHorizontal,
   ChevronDown,
   ChevronRight,
-  AlertCircle,
-  Clock,
   Trash2,
   Pencil,
   Eye as EyeIcon,
@@ -59,17 +57,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { Product, StockMovement, BatchSummary } from '@/lib/types';
-import {
-  useFirestore,
-  useCollection,
-  useMemoFirebase,
-} from '@/firebase';
-import { doc, deleteDoc, collection, query, where, orderBy } from 'firebase/firestore';
-import { format, differenceInDays } from 'date-fns';
-import { cn } from '@/lib/utils';
+import type { Product } from '@/lib/types';
+import { useFirestore } from '@/firebase';
+import { doc, deleteDoc } from 'firebase/firestore';
+import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
-import { Skeleton } from '@/components/ui/skeleton';
 import { UserContext } from '@/context/user-context';
 import { ProductForm } from './product-form';
 import {
@@ -85,6 +77,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import { Input } from '@/components/ui/input';
+import { ProductTransactionHistory } from './product-transaction-history';
 
 interface ProductsClientProps {
   products: Product[];
@@ -425,7 +418,13 @@ export function ProductsClient({ products }: ProductsClientProps) {
                           </TableCell>
                         ))}
                       </TableRow>
-                      {expandedProducts.has(row.original.id) && <BatchDetailsRow product={row.original} />}
+                      {expandedProducts.has(row.original.id) && (
+                         <TableRow className="bg-muted/50 hover:bg-muted/50">
+                            <TableCell colSpan={7} className="p-0">
+                                <ProductTransactionHistory product={row.original} />
+                            </TableCell>
+                        </TableRow>
+                      )}
                     </React.Fragment>
                   ))
                 ) : (
@@ -485,164 +484,4 @@ export function ProductsClient({ products }: ProductsClientProps) {
   );
 }
 
-function BatchDetailsRow({ product }: { product: Product }) {
-  const firestore = useFirestore();
-  const { currentUser } = useContext(UserContext);
-
-  const canViewMovements = currentUser?.role === 'Admin' || currentUser?.role === 'Stock Manager';
-
-  const movementsQuery = useMemoFirebase(
-    () =>
-      firestore && canViewMovements
-        ? query(
-            collection(firestore, "stock_movements"),
-            where('productId', '==', product.id),
-            orderBy('date', 'desc')
-          )
-        : null,
-    [firestore, product.id, canViewMovements]
-  );
-  const { data: movements, isLoading } = useCollection<StockMovement>(movementsQuery);
-  
-  const batchSummaries: BatchSummary[] = useMemo(() => {
-    if (!movements) return [];
-  
-    const batchesMap = new Map<string, BatchSummary>();
-  
-    // Process movements in chronological order to correctly calculate remaining stock
-    const sortedMovements = [...movements].sort((a, b) => {
-        const dateA = (a.date as any)?.toDate();
-        const dateB = (b.date as any)?.toDate();
-        if (!dateA || !dateB) return 0;
-        return dateA.getTime() - dateB.getTime();
-    });
-  
-    for (const movement of sortedMovements) {
-      if (movement.type === 'incoming') {
-        batchesMap.set(movement.batchId, {
-          id: movement.batchId,
-          productId: movement.productId,
-          initialQuantity: movement.quantity,
-          remainingQuantity: movement.quantity,
-          receivedDate: (movement.date as any).toDate(),
-          productionDate: (movement as any).productionDate?.toDate(),
-          expiryDate: (movement as any).expiryDate?.toDate(),
-        });
-      } else {
-        const batch = batchesMap.get(movement.batchId);
-        if (batch) {
-          batch.remainingQuantity -= movement.quantity;
-        }
-      }
-    }
-  
-    // Return summaries sorted by most recent receive date
-    return Array.from(batchesMap.values()).sort(
-      (a, b) => b.receivedDate.getTime() - a.receivedDate.getTime()
-    );
-  }, [movements]);
-
-
-  return (
-    <TableRow className="bg-muted/50 hover:bg-muted/50">
-      <TableCell colSpan={7} className="p-0">
-        <div className="p-4">
-          <h4 className="text-sm font-semibold mb-2 ml-2">
-            Batches for {product.name}
-          </h4>
-          {isLoading && (
-            <div className="space-y-2 p-4">
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-8 w-full" />
-            </div>
-          )}
-          {!canViewMovements && (
-            <p className="text-sm text-muted-foreground p-4 text-center">
-              You do not have permission to view batch details.
-            </p>
-          )}
-          {canViewMovements && !isLoading && (!batchSummaries || batchSummaries.length === 0) && (
-             <p className="text-sm text-muted-foreground p-4 text-center">
-              No batches found for this product.
-            </p>
-          )}
-          {canViewMovements && !isLoading && batchSummaries && batchSummaries.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Batch ID</TableHead>
-                  <TableHead>Remaining Qty</TableHead>
-                  <TableHead>Received</TableHead>
-                  <TableHead>Production</TableHead>
-                  <TableHead>Expiry</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {batchSummaries.map((batch) => {
-                  if (!batch.expiryDate) return null;
-
-                  const daysToExpiry = differenceInDays(
-                    batch.expiryDate,
-                    new Date()
-                  );
-                  let expiryStatus: 'good' | 'soon' | 'near' | 'expired' =
-                    'good';
-                  if (daysToExpiry <= 0) expiryStatus = 'expired';
-                  else if (daysToExpiry <= 30) expiryStatus = 'soon';
-                  else if (daysToExpiry <= 90) expiryStatus = 'near';
-
-                  return (
-                    <TableRow key={batch.id}>
-                      <TableCell className="font-mono text-xs">
-                        {batch.id.substring(0, 8)}...
-                      </TableCell>
-                      <TableCell>
-                        {batch.remainingQuantity} / {batch.initialQuantity} {product.unit}
-                      </TableCell>
-                      <TableCell>
-                        {format(batch.receivedDate, 'PP')}
-                      </TableCell>
-                      <TableCell>
-                        {batch.productionDate ? format(batch.productionDate, 'PP') : 'N/A'}
-                      </TableCell>
-                      <TableCell>
-                        {format(batch.expiryDate, 'PP')}
-                      </TableCell>
-                      <TableCell>
-                        {expiryStatus === 'expired' && (
-                          <Badge variant="destructive">Expired</Badge>
-                        )}
-                        {expiryStatus === 'soon' && (
-                          <Badge
-                            variant="destructive"
-                            className="bg-orange-500 text-white"
-                          >
-                            <AlertCircle className="mr-1 h-3 w-3" />
-                            Expires in {daysToExpiry}d
-                          </Badge>
-                        )}
-                        {expiryStatus === 'near' && (
-                          <Badge
-                            variant="secondary"
-                            className="bg-yellow-400 text-black"
-                          >
-                            <Clock className="mr-1 h-3 w-3" />
-                            Expires in {daysToExpiry}d
-                          </Badge>
-                        )}
-                        {expiryStatus === 'good' && (
-                          <Badge variant="outline">Good</Badge>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          ) : null}
-        </div>
-      </TableCell>
-    </TableRow>
-  );
-}
+    
