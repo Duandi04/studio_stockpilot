@@ -8,7 +8,7 @@ import {
   useFirestore,
   useMemoFirebase,
 } from '@/firebase';
-import { collection, orderBy, query, where } from 'firebase/firestore';
+import { collection, orderBy, query } from 'firebase/firestore';
 import type { Product, StockMovement, BatchSummary } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMemo, useContext } from 'react';
@@ -55,6 +55,9 @@ export default function StockMovementsPage() {
                 receivedDate: (movement.date as any).toDate(),
             });
         } else if (movement.type === 'outgoing') {
+            // In a FIFO (First-In, First-Out) system, you'd find the oldest batch for this product
+            // with remaining stock. For this simplified batchId system, we assume the outgoing
+            // movement correctly references the intended batch.
             const batch = batches.get(movement.batchId);
             if (batch) {
                 batch.remainingQuantity -= movement.quantity;
@@ -70,12 +73,12 @@ export default function StockMovementsPage() {
   
   if (!currentUser) {
     return (
-        <div className="container mx-auto p-4 sm:p-6">
-            <PageHeader
-                title="Stock Movements"
-                description="Record incoming and outgoing stock batches, and view transaction history."
-            />
-            <Skeleton className="h-[600px] w-full" />
+      <div className="container mx-auto p-4 sm:p-6">
+        <PageHeader
+            title="Stock Movements"
+            description="Record incoming and outgoing stock batches, and view transaction history."
+        />
+        <Skeleton className="h-[600px] w-full" />
       </div>
     )
   }
@@ -119,7 +122,7 @@ export default function StockMovementsPage() {
         <StockClient
             products={products ?? []}
             batches={batchSummaries ?? []}
-            stockMovements={stockMovements ?? []}
+            movements={stockMovements ?? []}
         />
       </div>
   );

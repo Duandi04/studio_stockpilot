@@ -13,26 +13,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-  DialogTrigger,
-} from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -40,8 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
-import type { StockMovement, Product, BatchSummary } from '@/lib/types';
+import type { Product, BatchSummary, StockMovement } from '@/lib/types';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -51,23 +32,20 @@ import {
   serverTimestamp,
   increment,
 } from 'firebase/firestore';
-import { format } from 'date-fns';
-import { QrCode as QrCodeIcon } from '@/components/qr-code';
 import {
-  Download,
-  ScanLine,
-  Printer,
   Loader2,
-  Eye as EyeIcon,
+  QrCode as QrCodeIcon,
+  ScanLine
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import QRCode from 'qrcode.react';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { StockMovementsDataTable } from './stock-movements-data-table';
 
 interface StockClientProps {
   products: Product[];
   batches: BatchSummary[];
-  stockMovements: StockMovement[];
+  movements: StockMovement[];
 }
 
 const incomingSchema = z.object({
@@ -80,62 +58,15 @@ const outgoingSchema = z.object({
   quantity: z.coerce.number().min(1, 'Quantity must be at least 1.'),
 });
 
-function StockMovementDetailsDialog({ movement, products, children }: { movement: StockMovement | null, products: Product[], children: React.ReactNode }) {
-    const [open, setOpen] = useState(false);
-    
-    if (!movement) return null;
-
-    const product = products.find(p => p.id === movement.productId);
-    const movementDate = (movement.date as any)?.toDate ? (movement.date as any).toDate() : new Date();
-
-    return (
-        <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>{children}</DialogTrigger>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Transaction Details</DialogTitle>
-                    <DialogDescription>
-                      Details for transaction ID: {movement.id.substring(0, 8)}...
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="text-sm bg-muted p-4 rounded-md space-y-2">
-                    <p><strong>Product:</strong> {product?.name || 'Unknown'}</p>
-                    <p><strong>Type:</strong> 
-                        <span className={cn('font-semibold ml-2', movement.type === 'incoming' ? 'text-accent' : 'text-destructive')}>
-                            {movement.type.toUpperCase()}
-                        </span>
-                    </p>
-                    <p><strong>Quantity:</strong> {movement.quantity} {product?.unit}</p>
-                    <p><strong>Batch ID:</strong> <span className="font-mono text-xs">{movement.batchId}</span></p>
-                    <p><strong>User ID:</strong> <span className="font-mono text-xs">{movement.userId}</span></p>
-                    <p><strong>Transaction Date:</strong> {format(movementDate, 'PPpp')}</p>
-                </div>
-                <div className="flex justify-center items-center flex-col gap-2 pt-4">
-                    <p className="text-sm font-medium">Batch QR Code</p>
-                    <div className="p-2 bg-white rounded-md inline-block">
-                        <QRCode value={movement.batchId} size={128} />
-                    </div>
-                </div>
-                 <DialogFooter>
-                    <Button variant="outline" onClick={() => setOpen(false)}>Close</Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    )
-}
 
 export function StockClient({
   products,
   batches,
-  stockMovements,
+  movements,
 }: StockClientProps) {
   const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
-
-  const [selectedMovement, setSelectedMovement] =
-    useState<StockMovement | null>(null);
-  const [isQrDialogOpen, setIsQrDialogOpen] = useState(false);
 
   const incomingForm = useForm<z.infer<typeof incomingSchema>>({
     resolver: zodResolver(incomingSchema),
@@ -288,73 +219,14 @@ export function StockClient({
     });
   };
 
-  const handleExport = () => {
-    const headers = [
-      'ID',
-      'Product Name',
-      'SKU',
-      'Type',
-      'Quantity',
-      'Unit',
-      'User',
-      'Date',
-      'Batch ID'
-    ];
-    const rows = stockMovements.map((movement) => {
-      const product = products.find((p) => p.id === movement.productId);
-      const date = (movement.date as any)?.toDate?.().toISOString() || new Date().toISOString();
-      return [
-        movement.id,
-        product?.name,
-        product?.sku,
-        movement.type,
-        movement.quantity,
-        product?.unit,
-        movement.userId,
-        date,
-        movement.batchId
-      ]
-        .map((val) => `"${String(val ?? '').replace(/"/g, '""')}"`)
-        .join(',');
-    });
-
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `stock_movements_${new Date().toISOString().split('T')[0]}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
   
   return (
-    <>
+    <div className="space-y-6">
       <Tabs defaultValue="incoming">
-        <div className="flex items-center">
-          <TabsList>
+        <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="incoming">Incoming Batch</TabsTrigger>
             <TabsTrigger value="outgoing">Outgoing Batch</TabsTrigger>
-          </TabsList>
-          <div className="ml-auto flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 gap-1"
-              onClick={handleExport}
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                Export CSV
-              </span>
-            </Button>
-          </div>
-        </div>
+        </TabsList>
         <TabsContent value="incoming">
           <Card>
             <Form {...incomingForm}>
@@ -456,8 +328,7 @@ export function StockClient({
                               return (
                                 <SelectItem key={b.id} value={b.id}>
                                   {product?.name} - Batch: {b.id.substring(0, 8)}...
-                                  (Qty: {b.remainingQuantity}, Received:{' '}
-                                  {format(b.receivedDate, 'PP')})
+                                  (Qty: {b.remainingQuantity})
                                 </SelectItem>
                               );
                             })}
@@ -500,82 +371,9 @@ export function StockClient({
             </Form>
           </Card>
         </TabsContent>
-        <Card className="mt-6">
-          <CardHeader>
-            <CardTitle>Transaction History</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Product</TableHead>
-                  <TableHead className="hidden sm:table-cell">Type</TableHead>
-                  <TableHead className="hidden sm:table-cell">
-                    Quantity
-                  </TableHead>
-                  <TableHead className="hidden md:table-cell">User</TableHead>
-                  <TableHead className="text-right">Date</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {stockMovements.map((movement) => {
-                  const product = products.find(
-                    (p) => p.id === movement.productId
-                  );
-                  const timestamp = (movement.date as any)?.toDate();
-                  return (
-                    <TableRow key={movement.id}>
-                      <TableCell>
-                        <div className="font-medium">
-                          {product?.name ?? 'Unknown'}
-                        </div>
-                        <div className="hidden text-sm text-muted-foreground md:inline">
-                          {product?.sku}
-                        </div>
-                      </TableCell>
-                      <TableCell className="hidden sm:table-cell">
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            movement.type === 'incoming'
-                              ? 'text-accent border-accent'
-                              : 'text-destructive border-destructive'
-                          )}
-                        >
-                          {movement.type.toUpperCase()}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="hidden sm:table-cell">
-                        {movement.quantity} {product?.unit}
-                      </TableCell>
-                       <TableCell className="hidden md:table-cell">
-                        {movement.userId.substring(0,8)}...
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {timestamp ? format(timestamp, 'PP') : '...'}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <StockMovementDetailsDialog movement={movement} products={products}>
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                >
-                                <EyeIcon className="h-4 w-4" />
-                                <span className="sr-only">View Details</span>
-                            </Button>
-                        </StockMovementDetailsDialog>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
       </Tabs>
-    </>
+      <StockMovementsDataTable movements={movements} products={products} />
+    </div>
   );
 }
 
-    
