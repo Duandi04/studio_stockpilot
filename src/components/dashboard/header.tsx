@@ -18,7 +18,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, User as UserIcon } from "lucide-react";
+import { LogOut, User as UserIcon, Moon, Sun } from "lucide-react";
+import { useTheme } from "next-themes";
 
 interface HeaderProps {
     currentUser: User | null;
@@ -27,6 +28,7 @@ interface HeaderProps {
 export function Header({ currentUser }: HeaderProps) {
   const router = useRouter();
   const auth = getAuth();
+  const { setTheme, theme } = useTheme();
 
   const handleLogout = async () => {
     await signOut(auth);
@@ -50,6 +52,15 @@ export function Header({ currentUser }: HeaderProps) {
         {/* Placeholder for breadcrumbs or page title if needed */}
       </div>
       <div className="flex items-center gap-2">
+         <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+            >
+            <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+            <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+            <span className="sr-only">Toggle theme</span>
+        </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="relative h-8 w-8 rounded-full">
