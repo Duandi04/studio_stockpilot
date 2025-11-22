@@ -5,8 +5,6 @@ import React, { useState, useContext, useMemo, useEffect } from 'react';
 import Image from 'next/image';
 import {
   MoreHorizontal,
-  ChevronDown,
-  ChevronRight,
   Trash2,
   Pencil,
   Eye as EyeIcon,
@@ -77,7 +75,6 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import { Input } from '@/components/ui/input';
-import { ProductTransactionHistory } from './product-transaction-history';
 
 interface ProductsClientProps {
   products: Product[];
@@ -146,7 +143,6 @@ export function ProductsClient({ products }: ProductsClientProps) {
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const [globalFilter, setGlobalFilter] = useState('');
 
-  const [expandedProducts, setExpandedProducts] = useState<Set<string>>(new Set());
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -158,35 +154,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
     return Array.from(categories);
   }, [products]);
 
-  const toggleProduct = (productId: string) => {
-    const newSet = new Set(expandedProducts);
-    if (newSet.has(productId)) {
-      newSet.delete(productId);
-    } else {
-      newSet.add(productId);
-    }
-    setExpandedProducts(newSet);
-  };
-
   const columns: ColumnDef<Product>[] = useMemo(() => [
-    {
-      id: 'expander',
-      header: () => null,
-      cell: ({ row }) => (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8"
-          onClick={() => toggleProduct(row.original.id)}
-        >
-          {expandedProducts.has(row.original.id) ? (
-            <ChevronDown className="h-4 w-4" />
-          ) : (
-            <ChevronRight className="h-4 w-4" />
-          )}
-        </Button>
-      ),
-    },
     {
       accessorKey: 'imageUrl',
       header: () => <span className="sr-only">Image</span>,
@@ -291,7 +259,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
         );
       },
     },
-  ], [isCurrentUserAdmin, toggleProduct, expandedProducts]);
+  ], [isCurrentUserAdmin]);
 
   const table = useReactTable({
     data: products,
@@ -313,14 +281,6 @@ export function ProductsClient({ products }: ProductsClientProps) {
     getRowId: (row) => row.id,
   });
   
-  useEffect(() => {
-    table.setExpanded(
-        expandedProducts.size > 0
-        ? Object.fromEntries(Array.from(expandedProducts).map(id => [id, true]))
-        : {}
-    );
-  }, [expandedProducts, table]);
-
   const handleDeleteProduct = async () => {
     if (!productToDelete || !firestore) return;
     try {
@@ -346,7 +306,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
         <CardHeader>
           <CardTitle>Product List</CardTitle>
           <CardDescription>
-            A comprehensive list of all products and their batches.
+            A comprehensive list of all products in your inventory.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -418,13 +378,6 @@ export function ProductsClient({ products }: ProductsClientProps) {
                           </TableCell>
                         ))}
                       </TableRow>
-                      {expandedProducts.has(row.original.id) && (
-                         <TableRow className="bg-muted/50 hover:bg-muted/50">
-                            <TableCell colSpan={7} className="p-0">
-                                <ProductTransactionHistory product={row.original} />
-                            </TableCell>
-                        </TableRow>
-                      )}
                     </React.Fragment>
                   ))
                 ) : (
@@ -483,5 +436,3 @@ export function ProductsClient({ products }: ProductsClientProps) {
     </>
   );
 }
-
-    
