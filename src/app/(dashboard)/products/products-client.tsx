@@ -186,7 +186,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
           className="h-8 w-8"
           onClick={() => toggleProduct(row.original.id)}
         >
-          {row.getIsExpanded() ? (
+          {expandedProducts.has(row.original.id) ? (
             <ChevronDown className="h-4 w-4" />
           ) : (
             <ChevronRight className="h-4 w-4" />
@@ -298,7 +298,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
         );
       },
     },
-  ], [isCurrentUserAdmin, toggleProduct]);
+  ], [isCurrentUserAdmin, toggleProduct, expandedProducts]);
 
   const table = useReactTable({
     data: products,
@@ -487,17 +487,20 @@ export function ProductsClient({ products }: ProductsClientProps) {
 
 function BatchDetailsRow({ product }: { product: Product }) {
   const firestore = useFirestore();
+  const { currentUser } = useContext(UserContext);
+
+  const canViewMovements = currentUser?.role === 'Admin' || currentUser?.role === 'Stock Manager';
 
   const movementsQuery = useMemoFirebase(
     () =>
-      firestore
+      firestore && canViewMovements
         ? query(
             collection(firestore, `stock_movements`),
             where('productId', '==', product.id),
             orderBy('date', 'desc')
           )
         : null,
-    [firestore, product.id]
+    [firestore, product.id, canViewMovements]
   );
   const { data: movements, isLoading } = useCollection<StockMovement>(movementsQuery);
   
@@ -505,41 +508,35 @@ function BatchDetailsRow({ product }: { product: Product }) {
     if (!movements) return [];
   
     const batchesMap = new Map<string, BatchSummary>();
-    const outgoingMap = new Map<string, number>();
   
-    // Separate incoming and outgoing movements
-    const incomingMovements = movements.filter(m => m.type === 'incoming');
-    const outgoingMovements = movements.filter(m => m.type === 'outgoing');
+    // Process movements in chronological order to correctly calculate remaining stock
+    const sortedMovements = [...movements].sort((a, b) => {
+        const dateA = (a.date as any)?.toDate();
+        const dateB = (b.date as any)?.toDate();
+        if (!dateA || !dateB) return 0;
+        return dateA.getTime() - dateB.getTime();
+    });
   
-    // Process incoming movements to create initial batch summaries
-    for (const movement of incomingMovements) {
-      if (movement.date) {
+    for (const movement of sortedMovements) {
+      if (movement.type === 'incoming') {
         batchesMap.set(movement.batchId, {
           id: movement.batchId,
           productId: movement.productId,
           initialQuantity: movement.quantity,
-          remainingQuantity: movement.quantity, // Start with the full quantity
+          remainingQuantity: movement.quantity,
           receivedDate: (movement.date as any).toDate(),
           productionDate: (movement as any).productionDate?.toDate(),
           expiryDate: (movement as any).expiryDate?.toDate(),
         });
+      } else {
+        const batch = batchesMap.get(movement.batchId);
+        if (batch) {
+          batch.remainingQuantity -= movement.quantity;
+        }
       }
     }
   
-    // Sum up all outgoing quantities for each batch
-    for (const movement of outgoingMovements) {
-      const currentOutgoing = outgoingMap.get(movement.batchId) || 0;
-      outgoingMap.set(movement.batchId, currentOutgoing + movement.quantity);
-    }
-  
-    // Subtract outgoing quantities from the corresponding batches
-    for (const [batchId, outgoingQuantity] of outgoingMap.entries()) {
-      const batch = batchesMap.get(batchId);
-      if (batch) {
-        batch.remainingQuantity -= outgoingQuantity;
-      }
-    }
-  
+    // Return summaries sorted by most recent receive date
     return Array.from(batchesMap.values()).sort(
       (a, b) => b.receivedDate.getTime() - a.receivedDate.getTime()
     );
@@ -559,12 +556,17 @@ function BatchDetailsRow({ product }: { product: Product }) {
               <Skeleton className="h-8 w-full" />
             </div>
           )}
-          {!isLoading && (!batchSummaries || batchSummaries.length === 0) ? (
+          {!canViewMovements && (
+            <p className="text-sm text-muted-foreground p-4 text-center">
+              You do not have permission to view batch details.
+            </p>
+          )}
+          {canViewMovements && !isLoading && (!batchSummaries || batchSummaries.length === 0) && (
              <p className="text-sm text-muted-foreground p-4 text-center">
               No batches found for this product.
             </p>
-          ) : null}
-          {!isLoading && batchSummaries && batchSummaries.length > 0 ? (
+          )}
+          {canViewMovements && !isLoading && batchSummaries && batchSummaries.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -644,7 +646,3 @@ function BatchDetailsRow({ product }: { product: Product }) {
     </TableRow>
   );
 }
-
-    
-
-    
