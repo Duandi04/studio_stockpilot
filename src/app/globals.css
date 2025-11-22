@@ -29,7 +29,7 @@
     --chart-4: 170 35% 50%;
     --chart-5: 210 20% 70%;
     --radius: 0.5rem;
-    --sidebar-background: 222.2 47.4% 11.2%;
+    --sidebar-background: 224 71% 4%;
     --sidebar-foreground: 210 40% 98%;
     --sidebar-primary: 210 40% 98%;
     --sidebar-primary-foreground: 222.2 47.4% 11.2%;
@@ -40,11 +40,11 @@
   }
 
   .dark {
-    --background: 222.2 47.4% 11.2%;
+    --background: 224 71% 4%;
     --foreground: 210 40% 98%;
-    --card: 222.2 47.4% 11.2%;
+    --card: 224 71% 4%;
     --card-foreground: 210 40% 98%;
-    --popover: 222.2 47.4% 11.2%;
+    --popover: 224 71% 4%;
     --popover-foreground: 210 40% 98%;
     --primary: 24 94% 53%;
     --primary-foreground: 222.2 47.4% 11.2%;
@@ -59,7 +59,7 @@
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
     --ring: 24 94% 53%;
-    --sidebar-background: 222.2 47.4% 11.2%;
+    --sidebar-background: 224 71% 4%;
     --sidebar-foreground: 210 40% 98%;
     --sidebar-primary: 210 40% 98%;
     --sidebar-primary-foreground: 222.2 47.4% 11.2%;
