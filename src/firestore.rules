@@ -48,9 +48,10 @@ service cloud.firestore {
 
         // LIST (Query):
         // 1. Admins/Managers can list all movements without restriction.
-        // 2. ANY authenticated user can list movements IF their query is ONLY filtering by `productId` and ordering by `date`.
+        // 2. ANY authenticated user can list movements IF their query is ONLY filtering by `productId`.
+        //    They are also allowed to use `orderBy` and `limit`.
         allow list: if isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']) ||
-                      (isAuth() && request.query.keys().hasOnly(['productId', 'orderBy']));
+                      (isAuth() && request.query.keys().hasOnly(['where', 'orderBy', 'limit']) && request.query.where.size() == 1 && request.query.where[0][0] == 'productId');
 
         // CREATE: Any authenticated user can record a stock movement.
         allow create: if isAuth();
