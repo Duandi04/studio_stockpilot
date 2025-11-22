@@ -1,3 +1,4 @@
+
 export type User = {
   id: string;
   firstName: string;
@@ -27,6 +28,8 @@ export type StockMovement = {
   date: Date;
   userId: string;
   batchId: string; // Used to link incoming and outgoing transactions for the same batch
+  productionDate?: Date;
+  expiryDate?: Date;
 }
 
 // Represents a summary of a batch for UI purposes
@@ -36,4 +39,8 @@ export type BatchSummary = {
   initialQuantity: number;
   remainingQuantity: number;
   receivedDate: Date;
+  productionDate?: Date;
+  expiryDate?: Date;
 };
+
+    

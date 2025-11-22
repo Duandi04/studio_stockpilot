@@ -35,12 +35,17 @@ import {
 import {
   Loader2,
   QrCode as QrCodeIcon,
-  ScanLine
+  ScanLine,
+  CalendarIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { format } from 'date-fns';
 import { StockMovementsDataTable } from './stock-movements-data-table';
+
 
 interface StockClientProps {
   products: Product[];
@@ -51,6 +56,8 @@ interface StockClientProps {
 const incomingSchema = z.object({
   productId: z.string().min(1, 'Product is required.'),
   quantity: z.coerce.number().min(1, 'Quantity must be at least 1.'),
+  productionDate: z.date().optional(),
+  expiryDate: z.date().optional(),
 });
 
 const outgoingSchema = z.object({
@@ -115,6 +122,8 @@ export function StockClient({
         date: serverTimestamp(),
         userId: user.uid,
         batchId: batchId,
+        productionDate: data.productionDate,
+        expiryDate: data.expiryDate,
       });
 
       batch.update(productDocRef, {
@@ -275,6 +284,84 @@ export function StockClient({
                       </FormItem>
                     )}
                   />
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <FormField
+                      control={incomingForm.control}
+                      name="productionDate"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>Production Date</FormLabel>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button
+                                  variant={"outline"}
+                                  className={cn(
+                                    "pl-3 text-left font-normal",
+                                    !field.value && "text-muted-foreground"
+                                  )}
+                                >
+                                  {field.value ? (
+                                    format(field.value, "PPP")
+                                  ) : (
+                                    <span>Pick a date</span>
+                                  )}
+                                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                              <Calendar
+                                mode="single"
+                                selected={field.value}
+                                onSelect={field.onChange}
+                                initialFocus
+                              />
+                            </PopoverContent>
+                          </Popover>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={incomingForm.control}
+                      name="expiryDate"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>Expiry Date</FormLabel>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button
+                                  variant={"outline"}
+                                  className={cn(
+                                    "pl-3 text-left font-normal",
+                                    !field.value && "text-muted-foreground"
+                                  )}
+                                >
+                                  {field.value ? (
+                                    format(field.value, "PPP")
+                                  ) : (
+                                    <span>Pick a date</span>
+                                  )}
+                                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                              <Calendar
+                                mode="single"
+                                selected={field.value}
+                                onSelect={field.onChange}
+                                initialFocus
+                              />
+                            </PopoverContent>
+                          </Popover>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
                   <div className="flex items-center gap-4 pt-4">
                     <QrCodeIcon className="w-24 h-24 text-muted-foreground" />
                     <p className="text-sm text-muted-foreground">
@@ -377,3 +464,4 @@ export function StockClient({
   );
 }
 
+    

@@ -29,6 +29,19 @@ export default function UsersPage() {
   const { data: allUsers, isLoading: areAllUsersLoading } =
     useCollection<User>(allUsersQuery);
 
+  if (!currentUser || (isCurrentUserAdmin && areAllUsersLoading)) {
+     return (
+        <>
+            <PageHeader
+            title="User Management"
+            description="Manage user accounts and their roles in the system."
+            />
+            <Skeleton className="h-[400px] w-full" />
+        </>
+     )
+  }
+
+
   if (!isCurrentUserAdmin) {
     return (
       <>
@@ -54,16 +67,9 @@ export default function UsersPage() {
         title="User Management"
         description="Manage user accounts and their roles in the system."
       />
-      {areAllUsersLoading ? (
-        <>
-           <div className="flex justify-end mb-4">
-            <Skeleton className="h-8 w-24" />
-          </div>
-          <Skeleton className="h-[300px] w-full" />
-        </>
-      ) : (
-        <UsersClient users={allUsers ?? []} currentUser={currentUser!} />
-      )}
+      <UsersClient users={allUsers ?? []} currentUser={currentUser!} />
     </>
   );
 }
+
+    

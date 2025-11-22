@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useContext, useMemo } from 'react';
+import React, { useState, useContext, useMemo, useEffect } from 'react';
 import Image from 'next/image';
 import {
   MoreHorizontal,
@@ -12,6 +12,7 @@ import {
   Trash2,
   Pencil,
   Eye as EyeIcon,
+  Filter,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,6 +30,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
   DropdownMenuSeparator,
+  DropdownMenuCheckboxItem,
 } from '@/components/ui/dropdown-menu';
 import {
   Dialog,
@@ -70,6 +72,19 @@ import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UserContext } from '@/context/user-context';
 import { ProductForm } from './product-form';
+import {
+  ColumnDef,
+  ColumnFiltersState,
+  SortingState,
+  VisibilityState,
+  flexRender,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from '@tanstack/react-table';
+import { Input } from '@/components/ui/input';
 
 interface ProductsClientProps {
   products: Product[];
@@ -133,15 +148,22 @@ function ProductDetailsDialog({ product, children }: { product: Product | null; 
 }
 
 export function ProductsClient({ products }: ProductsClientProps) {
-  const [expandedProducts, setExpandedProducts] = useState<Set<string>>(
-    new Set()
-  );
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+  const [globalFilter, setGlobalFilter] = useState('');
+
+  const [expandedProducts, setExpandedProducts] = useState<Set<string>>(new Set());
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const firestore = useFirestore();
   const { toast } = useToast();
   const { currentUser } = useContext(UserContext);
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
-
+  
+  const productCategories = useMemo(() => {
+    const categories = new Set(products.map(p => p.category));
+    return Array.from(categories);
+  }, [products]);
 
   const toggleProduct = (productId: string) => {
     const newSet = new Set(expandedProducts);
@@ -153,12 +175,161 @@ export function ProductsClient({ products }: ProductsClientProps) {
     setExpandedProducts(newSet);
   };
 
+  const columns: ColumnDef<Product>[] = useMemo(() => [
+    {
+      id: 'expander',
+      header: () => null,
+      cell: ({ row }) => (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          onClick={() => toggleProduct(row.original.id)}
+        >
+          {row.getIsExpanded() ? (
+            <ChevronDown className="h-4 w-4" />
+          ) : (
+            <ChevronRight className="h-4 w-4" />
+          )}
+        </Button>
+      ),
+    },
+    {
+      accessorKey: 'imageUrl',
+      header: () => <span className="sr-only">Image</span>,
+      cell: ({ row }) => (
+        <Image
+          alt={row.original.name}
+          className="aspect-square rounded-md object-cover"
+          height="64"
+          src={row.original.imageUrl}
+          width="64"
+          data-ai-hint={row.original.imageHint}
+        />
+      ),
+    },
+    {
+      accessorKey: 'name',
+      header: ({ column }) => (
+        <Button
+          variant="ghost"
+          onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
+        >
+          Name
+        </Button>
+      ),
+      cell: ({ row }) => <div className="font-medium">{row.original.name}</div>,
+    },
+    {
+      accessorKey: 'sku',
+      header: 'SKU',
+    },
+    {
+      accessorKey: 'category',
+      header: 'Category',
+      cell: ({ row }) => <Badge variant="outline">{row.original.category}</Badge>,
+      filterFn: (row, id, value) => {
+        return value.includes(row.getValue(id));
+      },
+    },
+    {
+      accessorKey: 'stockLevel',
+      header: ({ column }) => (
+        <div className="text-right">
+          <Button
+            variant="ghost"
+            onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
+          >
+            Total Stock
+          </Button>
+        </div>
+      ),
+      cell: ({ row }) => (
+        <div className="flex flex-col items-end">
+          <span className="font-bold">{row.original.stockLevel} {row.original.unit}</span>
+          {row.original.stockLevel < row.original.safetyStock && (
+            <Badge variant="destructive">Low Stock</Badge>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'actions',
+      cell: ({ row }) => {
+        const product = row.original;
+        return (
+          <div className="text-right">
+            {isCurrentUserAdmin && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button aria-haspopup="true" size="icon" variant="ghost">
+                    <MoreHorizontal className="h-4 w-4" />
+                    <span className="sr-only">Toggle menu</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                  <ProductDetailsDialog product={product}>
+                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                      <EyeIcon className="mr-2 h-4 w-4" />
+                      View Details
+                    </DropdownMenuItem>
+                  </ProductDetailsDialog>
+                  <DropdownMenuSeparator />
+                  <ProductForm mode="edit" product={product}>
+                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                      <Pencil className="mr-2 h-4 w-4" />
+                      Edit Product
+                    </DropdownMenuItem>
+                  </ProductForm>
+                  <DropdownMenuItem
+                    className="text-destructive"
+                    onClick={() => setProductToDelete(product)}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete Product
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+        );
+      },
+    },
+  ], [isCurrentUserAdmin, toggleProduct]);
+
+  const table = useReactTable({
+    data: products,
+    columns,
+    state: {
+      sorting,
+      columnFilters,
+      columnVisibility,
+      globalFilter,
+    },
+    onSortingChange: setSorting,
+    onColumnFiltersChange: setColumnFilters,
+    onColumnVisibilityChange: setColumnVisibility,
+    onGlobalFilterChange: setGlobalFilter,
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getRowId: (row) => row.id,
+  });
+  
+  useEffect(() => {
+    table.setExpanded(
+        expandedProducts.size > 0
+        ? Object.fromEntries(Array.from(expandedProducts).map(id => [id, true]))
+        : {}
+    );
+  }, [expandedProducts, table]);
+
   const handleDeleteProduct = async () => {
     if (!productToDelete || !firestore) return;
-
     try {
       await deleteDoc(doc(firestore, 'products', productToDelete.id));
-      
       toast({
         title: 'Product Deleted',
         description: `"${productToDelete.name}" has been removed.`,
@@ -184,116 +355,105 @@ export function ProductsClient({ products }: ProductsClientProps) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[40px]"></TableHead>
-                <TableHead className="hidden w-[100px] sm:table-cell">
-                  <span className="sr-only">Image</span>
-                </TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>SKU</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead className="text-right">Total Stock</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {products.map((product) => {
-                const isExpanded = expandedProducts.has(product.id);
-
-                return (
-                  <React.Fragment key={product.id}>
-                    <TableRow
-                      data-state={isExpanded ? 'open' : 'closed'}
-                    >
-                      <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={() => toggleProduct(product.id)}
-                        >
-                          {isExpanded ? (
-                            <ChevronDown className="h-4 w-4" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4" />
-                          )}
-                        </Button>
-                      </TableCell>
-                      <TableCell className="hidden sm:table-cell">
-                        <Image
-                          alt={product.name}
-                          className="aspect-square rounded-md object-cover"
-                          height="64"
-                          src={product.imageUrl}
-                          width="64"
-                          data-ai-hint={product.imageHint}
-                        />
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        {product.name}
-                      </TableCell>
-                      <TableCell>{product.sku}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{product.category}</Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex flex-col items-end">
-                          <span className="font-bold">{product.stockLevel}</span>
-                          {product.stockLevel < product.safetyStock && (
-                            <Badge variant="destructive">Low Stock</Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                         {isCurrentUserAdmin && (
-                            <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button
-                                aria-haspopup="true"
-                                size="icon"
-                                variant="ghost"
-                                >
-                                <MoreHorizontal className="h-4 w-4" />
-                                <span className="sr-only">Toggle menu</span>
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                <ProductDetailsDialog product={product}>
-                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                                        <EyeIcon className="mr-2 h-4 w-4"/>
-                                        View Details
-                                    </DropdownMenuItem>
-                                </ProductDetailsDialog>
-                                <DropdownMenuSeparator />
-                                <ProductForm mode="edit" product={product}>
-                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                                        <Pencil className="mr-2 h-4 w-4" />
-                                        Edit Product
-                                    </DropdownMenuItem>
-                                </ProductForm>
-                                <DropdownMenuItem
-                                className="text-destructive"
-                                onClick={() => setProductToDelete(product)}
-                                >
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Delete Product
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                            </DropdownMenu>
-                         )}
-                      </TableCell>
-                    </TableRow>
-                    {isExpanded && <BatchDetailsRow product={product} />}
-                  </React.Fragment>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <div className="flex items-center justify-between py-4">
+            <Input
+              placeholder="Search by name or SKU..."
+              value={globalFilter ?? ''}
+              onChange={(event) => setGlobalFilter(event.target.value)}
+              className="max-w-sm"
+            />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="ml-auto">
+                  <Filter className="mr-2 h-4 w-4" />
+                  Category
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Filter by Category</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem
+                  checked={!table.getColumn('category')?.getFilterValue()}
+                  onCheckedChange={() => table.getColumn('category')?.setFilterValue(undefined)}
+                >
+                  All
+                </DropdownMenuCheckboxItem>
+                {productCategories.map((category) => (
+                  <DropdownMenuCheckboxItem
+                    key={category}
+                    checked={(table.getColumn('category')?.getFilterValue() as string[])?.includes(category)}
+                    onCheckedChange={(checked) => {
+                      const currentFilter = (table.getColumn('category')?.getFilterValue() as string[]) || [];
+                      if (checked) {
+                        table.getColumn('category')?.setFilterValue([...currentFilter, category]);
+                      } else {
+                        table.getColumn('category')?.setFilterValue(currentFilter.filter(c => c !== category));
+                      }
+                    }}
+                  >
+                    {category}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                {table.getHeaderGroups().map((headerGroup) => (
+                  <TableRow key={headerGroup.id}>
+                    {headerGroup.headers.map((header) => (
+                      <TableHead key={header.id}>
+                        {header.isPlaceholder
+                          ? null
+                          : flexRender(header.column.columnDef.header, header.getContext())}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableHeader>
+              <TableBody>
+                {table.getRowModel().rows?.length ? (
+                  table.getRowModel().rows.map((row) => (
+                    <React.Fragment key={row.id}>
+                      <TableRow data-state={row.getIsSelected() && 'selected'}>
+                        {row.getVisibleCells().map((cell) => (
+                          <TableCell key={cell.id}>
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                      {expandedProducts.has(row.original.id) && <BatchDetailsRow product={row.original} />}
+                    </React.Fragment>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={columns.length} className="h-24 text-center">
+                      No results.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="flex items-center justify-end space-x-2 py-4">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => table.previousPage()}
+              disabled={!table.getCanPreviousPage()}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => table.nextPage()}
+              disabled={!table.getCanNextPage()}
+            >
+              Next
+            </Button>
+          </div>
         </CardContent>
       </Card>
       <AlertDialog
@@ -354,6 +514,8 @@ function BatchDetailsRow({ product }: { product: Product }) {
                 initialQuantity: movement.quantity,
                 remainingQuantity: movement.quantity,
                 receivedDate: (movement.date as any).toDate(),
+                productionDate: (movement as any).productionDate?.toDate(),
+                expiryDate: (movement as any).expiryDate?.toDate(),
             });
         } else if (movement.type === 'outgoing') {
             // Find ALL batches for this product and try to decrement from the oldest one first
@@ -380,11 +542,6 @@ function BatchDetailsRow({ product }: { product: Product }) {
   }, [movements]);
 
 
-  const getExpiryDate = (receivedDate: any) => {
-    const date = receivedDate?.toDate ? receivedDate.toDate() : new Date(receivedDate);
-    return new Date(date.setFullYear(date.getFullYear() + 2));
-  };
-
   return (
     <TableRow className="bg-muted/50 hover:bg-muted/50">
       <TableCell colSpan={7} className="p-0">
@@ -409,16 +566,18 @@ function BatchDetailsRow({ product }: { product: Product }) {
                 <TableRow>
                   <TableHead>Batch ID</TableHead>
                   <TableHead>Remaining Qty</TableHead>
-                  <TableHead>Received Date</TableHead>
-                  <TableHead>Est. Expiry Date</TableHead>
+                  <TableHead>Received</TableHead>
+                  <TableHead>Production</TableHead>
+                  <TableHead>Expiry</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {batchSummaries.map((batch) => {
-                  const expiryDate = getExpiryDate(batch.receivedDate);
+                  if (!batch.expiryDate) return null;
+
                   const daysToExpiry = differenceInDays(
-                    expiryDate,
+                    batch.expiryDate,
                     new Date()
                   );
                   let expiryStatus: 'good' | 'soon' | 'near' | 'expired' =
@@ -439,7 +598,10 @@ function BatchDetailsRow({ product }: { product: Product }) {
                         {format(batch.receivedDate, 'PP')}
                       </TableCell>
                       <TableCell>
-                        {format(expiryDate, 'PP')}
+                        {batch.productionDate ? format(batch.productionDate, 'PP') : 'N/A'}
+                      </TableCell>
+                      <TableCell>
+                        {format(batch.expiryDate, 'PP')}
                       </TableCell>
                       <TableCell>
                         {expiryStatus === 'expired' && (
@@ -478,3 +640,5 @@ function BatchDetailsRow({ product }: { product: Product }) {
     </TableRow>
   );
 }
+
+    

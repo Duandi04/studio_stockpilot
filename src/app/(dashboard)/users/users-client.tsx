@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Image from 'next/image';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -9,8 +9,20 @@ import { z } from 'zod';
 import { useAuth, useFirestore, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, deleteDoc, setDoc, updateDoc } from 'firebase/firestore';
+import {
+  ColumnDef,
+  ColumnFiltersState,
+  SortingState,
+  VisibilityState,
+  flexRender,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from '@tanstack/react-table';
 
-import { MoreHorizontal, PlusCircle, Trash2, Loader2, Pencil, Eye as EyeIcon } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Trash2, Loader2, Pencil, Eye as EyeIcon, ChevronDown, Filter } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -26,6 +38,8 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuCheckboxItem,
 } from '@/components/ui/dropdown-menu';
 import {
   Table,
@@ -337,6 +351,10 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
   const firestore = useFirestore();
   const { toast } = useToast();
 
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  const [globalFilter, setGlobalFilter] = useState('');
+
   const handleDeleteUser = async () => {
     if (!userToDelete || !firestore) return;
     
@@ -363,67 +381,55 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
       });
   };
 
-  return (
-    <>
-      <div className="flex justify-end mb-4">
-        <UserForm mode="add">
-           <Button size="sm" className="h-8 gap-1">
-              <PlusCircle className="h-3.5 w-3.5" />
-              <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                Add User
-              </span>
-            </Button>
-        </UserForm>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>User Accounts</CardTitle>
-          <CardDescription>
-            A list of all users in the system.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="hidden w-[100px] sm:table-cell">
-                  <span className="sr-only">Avatar</span>
-                </TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {users.map((user) => (
-                <TableRow key={user.id}>
-                  <TableCell className="hidden sm:table-cell">
-                    <Avatar className="h-10 w-10">
-                        <AvatarImage src={user.avatar || `https://i.pravatar.cc/150?u=${user.id}`} alt={user.firstName} />
-                        <AvatarFallback>{(user.firstName?.charAt(0) || '') + (user.lastName?.charAt(0) || '')}</AvatarFallback>
-                    </Avatar>
-                  </TableCell>
-                  <TableCell className="font-medium">
-                    {user.firstName} {user.lastName}
-                  </TableCell>
-                  <TableCell>{user.email}</TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        user.role === 'Admin'
-                          ? 'default'
-                          : user.role === 'Stock Manager'
-                          ? 'secondary'
-                          : 'outline'
-                      }
-                    >
-                      {user.role}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
+  const columns: ColumnDef<User>[] = useMemo(() => [
+    {
+        id: 'name',
+        accessorFn: row => `${row.firstName} ${row.lastName}`,
+        header: ({ column }) => (
+          <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
+            Name
+          </Button>
+        ),
+        cell: ({ row }) => (
+            <div className="flex items-center gap-4">
+                <Avatar className="h-10 w-10">
+                    <AvatarImage src={row.original.avatar || `https://i.pravatar.cc/150?u=${row.original.id}`} alt={row.original.firstName} />
+                    <AvatarFallback>{(row.original.firstName?.charAt(0) || '') + (row.original.lastName?.charAt(0) || '')}</AvatarFallback>
+                </Avatar>
+                <span className="font-medium">{row.original.firstName} {row.original.lastName}</span>
+            </div>
+        )
+    },
+    {
+        accessorKey: 'email',
+        header: ({ column }) => (
+          <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
+            Email
+          </Button>
+        ),
+    },
+    {
+        accessorKey: 'role',
+        header: ({ column }) => (
+          <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
+            Role
+          </Button>
+        ),
+        cell: ({ row }) => (
+            <Badge variant={row.original.role === 'Admin' ? 'default' : row.original.role === 'Stock Manager' ? 'secondary' : 'outline'}>
+                {row.original.role}
+            </Badge>
+        ),
+        filterFn: (row, id, value) => {
+            return value.includes(row.getValue(id));
+        },
+    },
+    {
+        id: 'actions',
+        cell: ({ row }) => {
+            const user = row.original;
+            return (
+                <div className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
@@ -459,11 +465,154 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                </div>
+            )
+        }
+    }
+  ], [currentUser.id]);
+
+  const table = useReactTable({
+    data: users,
+    columns,
+    state: {
+      sorting,
+      columnFilters,
+      globalFilter,
+    },
+    onSortingChange: setSorting,
+    onColumnFiltersChange: setColumnFilters,
+    onGlobalFilterChange: setGlobalFilter,
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+  });
+
+  return (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>User Accounts</CardTitle>
+          <CardDescription>
+            A list of all users in the system.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between py-4">
+            <Input
+              placeholder="Search by name or email..."
+              value={globalFilter ?? ''}
+              onChange={(event) => setGlobalFilter(event.target.value)}
+              className="max-w-sm"
+            />
+            <div className="flex items-center gap-2">
+                <UserForm mode="add">
+                    <Button size="sm" className="h-9 gap-1">
+                        <PlusCircle className="h-3.5 w-3.5" />
+                        <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+                            Add User
+                        </span>
+                    </Button>
+                </UserForm>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" className="ml-auto">
+                        <Filter className="mr-2 h-4 w-4" /> Role
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuCheckboxItem
+                        checked={!table.getColumn('role')?.getFilterValue()}
+                        onCheckedChange={() => table.getColumn('role')?.setFilterValue(undefined)}
+                        >
+                        All
+                        </DropdownMenuCheckboxItem>
+                        {['Admin', 'Stock Manager', 'Employee'].map(role => (
+                            <DropdownMenuCheckboxItem
+                                key={role}
+                                checked={(table.getColumn('role')?.getFilterValue() as string[])?.includes(role)}
+                                onCheckedChange={(checked) => {
+                                    const currentFilter = (table.getColumn('role')?.getFilterValue() as string[]) || [];
+                                    if (checked) {
+                                        table.getColumn('role')?.setFilterValue([...currentFilter, role]);
+                                    } else {
+                                        table.getColumn('role')?.setFilterValue(currentFilter.filter(r => r !== role));
+                                    }
+                                }}
+                            >
+                                {role}
+                            </DropdownMenuCheckboxItem>
+                        ))}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+          </div>
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                {table.getHeaderGroups().map((headerGroup) => (
+                  <TableRow key={headerGroup.id}>
+                    {headerGroup.headers.map((header) => (
+                      <TableHead key={header.id}>
+                        {header.isPlaceholder
+                          ? null
+                          : flexRender(
+                              header.column.columnDef.header,
+                              header.getContext()
+                            )}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableHeader>
+              <TableBody>
+                {table.getRowModel().rows?.length ? (
+                  table.getRowModel().rows.map((row) => (
+                    <TableRow
+                      key={row.id}
+                      data-state={row.getIsSelected() && 'selected'}
+                    >
+                      {row.getVisibleCells().map((cell) => (
+                        <TableCell key={cell.id}>
+                          {flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext()
+                          )}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell
+                      colSpan={columns.length}
+                      className="h-24 text-center"
+                    >
+                      No results.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="flex items-center justify-end space-x-2 py-4">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => table.previousPage()}
+              disabled={!table.getCanPreviousPage()}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => table.nextPage()}
+              disabled={!table.getCanNextPage()}
+            >
+              Next
+            </Button>
+          </div>
         </CardContent>
       </Card>
       <AlertDialog
@@ -496,3 +645,5 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
     </>
   );
 }
+
+    
