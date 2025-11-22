@@ -43,14 +43,20 @@ service cloud.firestore {
     }
 
     match /stock_movements/{stockMovementId} {
-        // READ: Admins and Stock Managers can view all stock movements.
-        allow get, list: if isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']);
+        // READ (Single Doc): Admins and Stock Managers can get any single movement document.
+        allow get: if isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']);
+
+        // LIST (Query):
+        // 1. Admins/Managers can list all movements.
+        // 2. ANY authenticated user can list movements IF they are filtering by a specific `productId`.
+        allow list: if isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']) || 
+                      (isAuth() && request.query.keys().hasAny(['productId']));
+
         // CREATE: Any authenticated user can record a stock movement.
         allow create: if isAuth();
+
         // UPDATE, DELETE: Only Admins can modify or delete stock records.
         allow update, delete: if isRole(request.auth.uid, 'Admin');
     }
   }
 }
-
-    
