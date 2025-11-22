@@ -40,24 +40,17 @@ service cloud.firestore {
       allow create, update: if isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']);
       // DELETE: Only Admins can delete products.
       allow delete: if isRole(request.auth.uid, 'Admin');
+    }
 
-      match /incoming_stock/{incomingStockId} {
-        // READ: Admins and Stock Managers can view all incoming stock records.
+    match /stock_movements/{stockMovementId} {
+        // READ: Admins and Stock Managers can view all stock movements.
         allow get, list: if isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']);
-        // CREATE, UPDATE: Any authenticated user can record incoming stock (e.g., an Employee at a loading dock).
-        allow create, update: if isAuth();
-        // DELETE: Only Admins can delete incoming stock records.
-        allow delete: if isRole(request.auth.uid, 'Admin');
-      }
-
-      match /outgoing_stock/{outgoingStockId} {
-        // READ: Admins and Stock Managers can view all outgoing stock records.
-        allow get, list: if isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']);
-        // CREATE, UPDATE: Any authenticated user can record outgoing stock.
-        allow create, update: if isAuth();
-        // DELETE: Only Admins can delete outgoing stock records.
-        allow delete: if isRole(request.auth.uid, 'Admin');
-      }
+        // CREATE: Any authenticated user can record a stock movement.
+        allow create: if isAuth();
+        // UPDATE, DELETE: Only Admins can modify or delete stock records.
+        allow update, delete: if isRole(request.auth.uid, 'Admin');
     }
   }
 }
+
+    

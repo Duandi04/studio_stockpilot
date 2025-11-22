@@ -129,7 +129,7 @@ export function StockClient({
   batches,
   stockMovements,
 }: StockClientProps) {
-  const { user } = useAuth();
+  const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
 
@@ -156,6 +156,7 @@ export function StockClient({
 
 
   const onIncomingSubmit = async (data: z.infer<typeof incomingSchema>) => {
+    const user = auth.currentUser;
     if (!firestore || !user) {
       toast({
         variant: 'destructive',
@@ -166,8 +167,6 @@ export function StockClient({
     }
 
     incomingForm.clearErrors();
-    const { isSubmitting } = incomingForm.formState;
-    if (isSubmitting) return;
 
     try {
       const batch = writeBatch(firestore);
@@ -198,7 +197,7 @@ export function StockClient({
         title: 'Batch Saved',
         description: 'Incoming stock has been recorded.',
       });
-      incomingForm.reset();
+      incomingForm.reset({ productId: '', quantity: 0 });
     } catch (error: any) {
       console.error(error);
       toast({
@@ -210,6 +209,7 @@ export function StockClient({
   };
 
   const onOutgoingSubmit = async (data: z.infer<typeof outgoingSchema>) => {
+    const user = auth.currentUser;
     if (!firestore || !user ) {
       toast({
         variant: 'destructive',
@@ -220,8 +220,6 @@ export function StockClient({
     }
     
     outgoingForm.clearErrors();
-    const { isSubmitting } = outgoingForm.formState;
-    if (isSubmitting) return;
 
     const batchToUpdate = batches.find((b) => b.id === data.batchId);
     
@@ -258,7 +256,7 @@ export function StockClient({
         title: 'Batch Saved',
         description: 'Outgoing stock has been recorded.',
       });
-      outgoingForm.reset();
+      outgoingForm.reset({ batchId: '', quantity: 0 });
     } catch (error: any) {
       console.error(error);
       toast({
@@ -579,3 +577,5 @@ export function StockClient({
     </>
   );
 }
+
+    
