@@ -1,60 +1,49 @@
 
 rules_version = '2';
 
-// Helper functions to improve readability and code reuse.
-function isAuth() {
-  return request.auth != null;
-}
-function isAuthOwner(userId) {
-  return isAuth() && request.auth.uid == userId;
-}
-function getRole(userId) {
-  return get(/databases/$(database)/documents/users/$(userId)).data.role;
-}
-function isRole(userId, role) {
-  return isAuth() && getRole(userId) == role;
-}
-function isOneOfRoles(userId, roles) {
-  return isAuth() && getRole(userId) in roles;
-}
-
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // USERS COLLECTION
     match /users/{userId} {
-      // CREATE: Allow any authenticated user to create their own profile.
-      allow create: if isAuthOwner(userId);
-      // READ: Allow authenticated users to read their own profile. Admins and Stock Managers can read any profile.
-      allow get: if isAuthOwner(userId) || isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']);
-      // UPDATE: Allow users to update their own profiles. Admins can update any profile.
-      allow update: if isAuthOwner(userId) || isRole(request.auth.uid, 'Admin');
-      // DELETE: Only Admins can delete user profiles, but not their own.
-      allow delete: if isRole(request.auth.uid, 'Admin') && request.auth.uid != userId;
-      // LIST: Only Admins and Stock Managers can list all users.
-      allow list: if isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']);
+      // READ: A user can read their own profile. Admins and Stock Managers can read any profile.
+      allow get: if request.auth.uid == userId ||
+                  get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['Admin', 'Stock Manager'];
+      
+      // LIST: Admins and Stock Managers can list all users.
+      allow list: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['Admin', 'Stock Manager'];
+
+      // CREATE: A user can create their own profile document.
+      allow create: if request.auth.uid == userId;
+
+      // UPDATE: A user can update their own profile. An Admin can update any profile.
+      allow update: if request.auth.uid == userId ||
+                     get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin';
+
+      // DELETE: An Admin can delete any user except for themselves.
+      allow delete: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin' && request.auth.uid != userId;
     }
 
+    // PRODUCTS COLLECTION
     match /products/{productId} {
-      // READ: Any authenticated user can view product information.
-      allow get, list: if isAuth();
-      // CREATE, UPDATE: Only Admins and Stock Managers can add or modify products.
-      allow create, update: if isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']);
-      // DELETE: Only Admins can delete products.
-      allow delete: if isRole(request.auth.uid, 'Admin');
+      // READ: Any authenticated user can read product information.
+      allow get, list: if request.auth != null;
+
+      // WRITE: Only Admins and Stock Managers can create, update, or delete products.
+      allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['Admin', 'Stock Manager'];
     }
 
+    // STOCK_MOVEMENTS COLLECTION
     match /stock_movements/{stockMovementId} {
-        // READ (Single Doc): Admins and Stock Managers can get any single movement document.
-        allow get: if isOneOfRoles(request.auth.uid, ['Admin', 'Stock Manager']);
+      // CREATE: Any authenticated user can create a stock movement record.
+      allow create: if request.auth != null;
 
-        // LIST (Query): Allow any authenticated user to list movements. The UI layer
-        // is responsible for showing the correct data to the correct roles.
-        allow list: if isAuth();
+      // READ/LIST: Only Admins and Stock Managers can read or list the full collection of stock movements.
+      // Employees can only query for movements related to a specific product (handled by UI logic and more specific rules if needed).
+      allow get, list: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['Admin', 'Stock Manager'];
 
-        // CREATE: Any authenticated user can record a stock movement.
-        allow create: if isAuth();
-
-        // UPDATE, DELETE: Only Admins can modify or delete stock records.
-        allow update, delete: if isRole(request.auth.uid, 'Admin');
+      // UPDATE/DELETE: Only Admins can modify or delete transaction records.
+      allow update, delete: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin';
     }
   }
 }
