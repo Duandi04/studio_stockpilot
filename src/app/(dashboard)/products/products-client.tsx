@@ -259,39 +259,41 @@ export function ProductsClient({ products }: ProductsClientProps) {
         const product = row.original;
         return (
           <div className="text-right">
-            {isCurrentUserAdmin && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button aria-haspopup="true" size="icon" variant="ghost">
-                    <MoreHorizontal className="h-4 w-4" />
-                    <span className="sr-only">Toggle menu</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                  <ProductDetailsDialog product={product}>
-                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                      <EyeIcon className="mr-2 h-4 w-4" />
-                      View Details
-                    </DropdownMenuItem>
-                  </ProductDetailsDialog>
-                  <DropdownMenuSeparator />
-                  <ProductForm mode="edit" product={product}>
-                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                      <Pencil className="mr-2 h-4 w-4" />
-                      Edit Product
-                    </DropdownMenuItem>
-                  </ProductForm>
-                  <DropdownMenuItem
-                    className="text-destructive"
-                    onClick={() => setProductToDelete(product)}
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Delete Product
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button aria-haspopup="true" size="icon" variant="ghost">
+                  <MoreHorizontal className="h-4 w-4" />
+                  <span className="sr-only">Toggle menu</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                <ProductDetailsDialog product={product}>
+                  <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                    <EyeIcon className="mr-2 h-4 w-4" />
+                    View Details
                   </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+                </ProductDetailsDialog>
+                {isCurrentUserAdmin && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <ProductForm mode="edit" product={product}>
+                      <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                        <Pencil className="mr-2 h-4 w-4" />
+                        Edit Product
+                      </DropdownMenuItem>
+                    </ProductForm>
+                    <DropdownMenuItem
+                      className="text-destructive"
+                      onClick={() => setProductToDelete(product)}
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      Delete Product
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         );
       },
@@ -501,44 +503,46 @@ function BatchDetailsRow({ product }: { product: Product }) {
   
   const batchSummaries: BatchSummary[] = useMemo(() => {
     if (!movements) return [];
-    
-    const batches = new Map<string, BatchSummary>();
-
-    const sortedMovements = [...movements].sort((a,b) => (a.date as any).toDate() - (b.date as any).toDate());
-
-    for (const movement of sortedMovements) {
-        if (movement.type === 'incoming') {
-            batches.set(movement.batchId, {
-                id: movement.batchId,
-                productId: movement.productId,
-                initialQuantity: movement.quantity,
-                remainingQuantity: movement.quantity,
-                receivedDate: (movement.date as any).toDate(),
-                productionDate: (movement as any).productionDate?.toDate(),
-                expiryDate: (movement as any).expiryDate?.toDate(),
-            });
-        } else if (movement.type === 'outgoing') {
-            // Find ALL batches for this product and try to decrement from the oldest one first
-            const productBatches = Array.from(batches.values())
-                .filter(b => b.productId === movement.productId)
-                .sort((a, b) => a.receivedDate.getTime() - b.receivedDate.getTime());
-            
-            let quantityToDecrement = movement.quantity;
-
-            for (const batch of productBatches) {
-                if (quantityToDecrement === 0) break;
-                
-                const batchToUpdate = batches.get(batch.id);
-                if (batchToUpdate && batchToUpdate.remainingQuantity > 0) {
-                    const amountToTake = Math.min(quantityToDecrement, batchToUpdate.remainingQuantity);
-                    batchToUpdate.remainingQuantity -= amountToTake;
-                    quantityToDecrement -= amountToTake;
-                }
-            }
-        }
+  
+    const batchesMap = new Map<string, BatchSummary>();
+    const outgoingMap = new Map<string, number>();
+  
+    // Separate incoming and outgoing movements
+    const incomingMovements = movements.filter(m => m.type === 'incoming');
+    const outgoingMovements = movements.filter(m => m.type === 'outgoing');
+  
+    // Process incoming movements to create initial batch summaries
+    for (const movement of incomingMovements) {
+      if (movement.date) {
+        batchesMap.set(movement.batchId, {
+          id: movement.batchId,
+          productId: movement.productId,
+          initialQuantity: movement.quantity,
+          remainingQuantity: movement.quantity, // Start with the full quantity
+          receivedDate: (movement.date as any).toDate(),
+          productionDate: (movement as any).productionDate?.toDate(),
+          expiryDate: (movement as any).expiryDate?.toDate(),
+        });
+      }
     }
-    return Array.from(batches.values()).sort((a,b) => b.receivedDate.getTime() - a.receivedDate.getTime());
-
+  
+    // Sum up all outgoing quantities for each batch
+    for (const movement of outgoingMovements) {
+      const currentOutgoing = outgoingMap.get(movement.batchId) || 0;
+      outgoingMap.set(movement.batchId, currentOutgoing + movement.quantity);
+    }
+  
+    // Subtract outgoing quantities from the corresponding batches
+    for (const [batchId, outgoingQuantity] of outgoingMap.entries()) {
+      const batch = batchesMap.get(batchId);
+      if (batch) {
+        batch.remainingQuantity -= outgoingQuantity;
+      }
+    }
+  
+    return Array.from(batchesMap.values()).sort(
+      (a, b) => b.receivedDate.getTime() - a.receivedDate.getTime()
+    );
   }, [movements]);
 
 
@@ -640,5 +644,7 @@ function BatchDetailsRow({ product }: { product: Product }) {
     </TableRow>
   );
 }
+
+    
 
     
