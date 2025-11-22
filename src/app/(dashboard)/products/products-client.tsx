@@ -613,7 +613,7 @@ function BatchDetailsRow({ product }: { product: Product }) {
                             className="bg-orange-500 text-white"
                           >
                             <AlertCircle className="mr-1 h-3 w-3" />
-                            Expires in {daysToExpiry} days
+                            Expires in {daysToExpiry}d
                           </Badge>
                         )}
                         {expiryStatus === 'near' && (
@@ -622,7 +622,7 @@ function BatchDetailsRow({ product }: { product: Product }) {
                             className="bg-yellow-400 text-black"
                           >
                             <Clock className="mr-1 h-3 w-3" />
-                            Expires in {daysToExpiry} days
+                            Expires in {daysToExpiry}d
                           </Badge>
                         )}
                         {expiryStatus === 'good' && (

@@ -70,6 +70,9 @@ function StockMovementDetailsDialog({
   const movementDate = (movement.date as any)?.toDate
     ? (movement.date as any).toDate()
     : new Date();
+    
+  const productionDate = (movement.productionDate as any)?.toDate?.();
+  const expiryDate = (movement.expiryDate as any)?.toDate?.();
 
   const handlePrintQr = () => {
     const qrCodeElement = document.getElementById('qr-code-to-print');
@@ -132,11 +135,15 @@ function StockMovementDetailsDialog({
             <span className="font-mono text-xs">{movement.batchId}</span>
           </p>
           <p>
-            <strong>User ID:</strong>{' '}
-            <span className="font-mono text-xs">{movement.userId}</span>
+            <strong>Transaction Date:</strong> {movement.date ? format(movementDate, 'PPpp') : 'Pending...'}
+          </p>
+           <p>
+            <strong>Production Date:</strong>{' '}
+            {productionDate ? format(productionDate, 'PP') : 'N/A'}
           </p>
           <p>
-            <strong>Transaction Date:</strong> {movement.date ? format(movementDate, 'PPpp') : 'Pending...'}
+            <strong>Expiry Date:</strong>{' '}
+            {expiryDate ? format(expiryDate, 'PP') : 'N/A'}
           </p>
         </div>
         <div className="flex justify-center items-center flex-col gap-2 pt-4">
@@ -458,3 +465,4 @@ export function StockMovementsDataTable({
     </Card>
   );
 }
+
