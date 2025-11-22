@@ -495,7 +495,7 @@ function BatchDetailsRow({ product }: { product: Product }) {
     () =>
       firestore && canViewMovements
         ? query(
-            collection(firestore, `stock_movements`),
+            collection(firestore, "stock_movements"),
             where('productId', '==', product.id),
             orderBy('date', 'desc')
           )
