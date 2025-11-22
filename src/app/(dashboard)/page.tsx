@@ -109,8 +109,9 @@ export default function DashboardPage() {
   const lowStockProducts =
     products?.filter((p) => p.stockLevel < p.safetyStock).length ?? 0;
 
-  const isLoading = productsLoading || movementsLoading || (isCurrentUserAdmin && areAllUsersLoading);
-  const isUserCardLoading = isCurrentUserAdmin && areAllUsersLoading;
+  const isLoading = productsLoading || (isCurrentUserAdmin && (movementsLoading || areAllUsersLoading));
+  const isUserCardLoading = isCurrentUserAdmin ? areAllUsersLoading : false;
+  const recentTransactions = stockMovements || [];
 
 
   return (
@@ -153,11 +154,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             {isCurrentUserAdmin ? (
-               isLoading ? (
-                <Skeleton className="h-[300px]" />
-              ) : (
-                <StockMovementsChart />
-              )
+               <StockMovementsChart />
             ) : (
               <div className="h-[300px] flex items-center justify-center text-center text-muted-foreground">
                 <p>Admin access required to view stock movement analytics.</p>
@@ -185,7 +182,7 @@ export default function DashboardPage() {
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
               </div>
-            ) : stockMovements.length === 0 ? (
+            ) : recentTransactions.length === 0 ? (
                 <div className="h-[200px] flex items-center justify-center text-center text-muted-foreground">
                     <p>No recent transactions found.</p>
                 </div>
@@ -200,7 +197,7 @@ export default function DashboardPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {stockMovements?.map((movement) => {
+                  {recentTransactions.map((movement) => {
                     const product = products?.find(
                       (p) => p.id === movement.productId
                     );

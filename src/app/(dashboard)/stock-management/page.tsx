@@ -58,6 +58,8 @@ export default function StockMovementsPage() {
                 initialQuantity: movement.quantity,
                 remainingQuantity: movement.quantity, // Start with full amount
                 receivedDate: (movement.date as any).toDate(),
+                productionDate: (movement.productionDate as any)?.toDate(),
+                expiryDate: (movement.expiryDate as any)?.toDate(),
             });
         } else if (movement.type === 'outgoing') {
             // In a FIFO (First-In, First-Out) system, you'd find the oldest batch for this product
