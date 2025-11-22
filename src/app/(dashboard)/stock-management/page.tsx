@@ -42,10 +42,15 @@ export default function StockMovementsPage() {
     
     const batches = new Map<string, BatchSummary>();
 
-    // Sort movements by date ascending to process them chronologically
-    const sortedMovements = [...stockMovements].sort((a,b) => (a.date as any).toDate() - (b.date as any).toDate());
+    // Filter out movements with null dates (pending server timestamp) before sorting
+    const sortedMovements = [...stockMovements]
+      .filter(m => m.date) 
+      .sort((a,b) => (a.date as any).toDate() - (b.date as any).toDate());
 
     for (const movement of sortedMovements) {
+        // Double-check for date existence before processing
+        if (!movement.date) continue;
+
         if (movement.type === 'incoming') {
             batches.set(movement.batchId, {
                 id: movement.batchId,

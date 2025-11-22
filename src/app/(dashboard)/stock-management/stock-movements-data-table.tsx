@@ -136,7 +136,7 @@ function StockMovementDetailsDialog({
             <span className="font-mono text-xs">{movement.userId}</span>
           </p>
           <p>
-            <strong>Transaction Date:</strong> {format(movementDate, 'PPpp')}
+            <strong>Transaction Date:</strong> {movement.date ? format(movementDate, 'PPpp') : 'Pending...'}
           </p>
         </div>
         <div className="flex justify-center items-center flex-col gap-2 pt-4">
@@ -253,7 +253,7 @@ export function StockMovementsDataTable({
           const date = (row.getValue('date') as any)?.toDate();
           return (
             <div className="text-right">
-              {date ? format(date, 'PP') : 'N/A'}
+              {date ? format(date, 'PP') : 'Pending...'}
             </div>
           );
         },
