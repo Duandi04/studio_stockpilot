@@ -35,7 +35,6 @@ type ProductWithMovement = Product & {
 export function AnalysisClient() {
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
-  const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
   const productsQuery = useMemoFirebase(
     () => (firestore ? collection(firestore, "products") : null),
@@ -45,15 +44,14 @@ export function AnalysisClient() {
     useCollection<Product>(productsQuery);
 
   const stockMovementsQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? collection(firestore, "stock_movements") : null),
-    [firestore, isCurrentUserAdmin]
+    () => (firestore ? collection(firestore, "stock_movements") : null),
+    [firestore]
   );
   const { data: stockMovements, isLoading: movementsLoading } =
     useCollection<StockMovement>(stockMovementsQuery);
 
   const analyzedProducts = useMemo(() => {
-    // Only perform analysis if the user is an admin and data is available
-    if (!products || !stockMovements || !isCurrentUserAdmin) return [];
+    if (!products || !stockMovements) return [];
 
     return products.map((product) => {
       const movementCount = stockMovements.filter(
@@ -69,7 +67,7 @@ export function AnalysisClient() {
         status,
       };
     });
-  }, [products, stockMovements, isCurrentUserAdmin]);
+  }, [products, stockMovements]);
 
   const isLoading = productsLoading || movementsLoading;
 

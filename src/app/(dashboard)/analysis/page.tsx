@@ -6,11 +6,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ShieldAlert } from "lucide-react";
 import { useContext } from 'react';
 import { UserContext } from '@/context/user-context';
-import { Skeleton } from '@/components/ui/skeleton';
-
 
 export default function AnalysisPage() {
     const { currentUser } = useContext(UserContext);
+
+    if (!currentUser) {
+      return null; // or a loading skeleton
+    }
 
     // currentUser is guaranteed to be loaded by the layout
     const isCurrentUserAdmin = currentUser?.role === 'Admin';
