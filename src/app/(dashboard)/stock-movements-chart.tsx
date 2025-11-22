@@ -13,7 +13,7 @@ import { Bar, BarChart, XAxis, YAxis, CartesianGrid, ResponsiveContainer } from 
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { collection, query, where, Timestamp } from "firebase/firestore";
 import type { StockMovement } from "@/lib/types";
-import { subMonths, format, startOfMonth } from "date-fns";
+import { subMonths, format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const chartConfig = {
@@ -76,21 +76,23 @@ export function StockMovementsChart() {
     }
 
   return (
-    <ResponsiveContainer width="100%" height={300}>
-      <BarChart data={chartData} accessibilityLayer>
-        <CartesianGrid vertical={false} />
-        <XAxis
-          dataKey="month"
-          tickLine={false}
-          tickMargin={10}
-          axisLine={false}
-        />
-        <YAxis />
-        <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-        <ChartLegend content={<ChartLegendContent />} />
-        <Bar dataKey="incoming" fill="var(--color-incoming)" radius={4} />
-        <Bar dataKey="outgoing" fill="var(--color-outgoing)" radius={4} />
-      </BarChart>
-    </ResponsiveContainer>
+    <ChartContainer config={chartConfig} className="h-[300px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={chartData} accessibilityLayer>
+            <CartesianGrid vertical={false} />
+            <XAxis
+              dataKey="month"
+              tickLine={false}
+              tickMargin={10}
+              axisLine={false}
+            />
+            <YAxis />
+            <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
+            <ChartLegend content={<ChartLegendContent />} />
+            <Bar dataKey="incoming" fill="var(--color-incoming)" radius={4} />
+            <Bar dataKey="outgoing" fill="var(--color-outgoing)" radius={4} />
+          </BarChart>
+        </ResponsiveContainer>
+    </ChartContainer>
   );
 }
