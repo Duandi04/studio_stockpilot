@@ -35,6 +35,7 @@ type ProductWithMovement = Product & {
 export function AnalysisClient() {
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
+  const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
   const productsQuery = useMemoFirebase(
     () => (firestore ? collection(firestore, "products") : null),
@@ -44,8 +45,8 @@ export function AnalysisClient() {
     useCollection<Product>(productsQuery);
 
   const stockMovementsQuery = useMemoFirebase(
-    () => (firestore ? collection(firestore, "stock_movements") : null),
-    [firestore]
+    () => (firestore && isCurrentUserAdmin ? collection(firestore, "stock_movements") : null),
+    [firestore, isCurrentUserAdmin]
   );
   const { data: stockMovements, isLoading: movementsLoading } =
     useCollection<StockMovement>(stockMovementsQuery);
@@ -54,9 +55,11 @@ export function AnalysisClient() {
     if (!products || !stockMovements) return [];
 
     return products.map((product) => {
-      const movementCount = stockMovements.filter(
+      const outgoingMovements = stockMovements.filter(
         (m) => m.productId === product.id && m.type === 'outgoing'
-      ).length;
+      );
+      
+      const movementCount = outgoingMovements.reduce((acc, m) => acc + m.quantity, 0);
 
       const status =
         movementCount >= FAST_MOVING_THRESHOLD ? "Fast-Moving" : "Slow-Moving";
@@ -69,7 +72,7 @@ export function AnalysisClient() {
     });
   }, [products, stockMovements]);
 
-  const isLoading = productsLoading || movementsLoading;
+  const isLoading = productsLoading || (isCurrentUserAdmin && movementsLoading);
 
   if (isLoading) {
     return (
@@ -104,7 +107,7 @@ export function AnalysisClient() {
       <Card>
         <CardHeader>
           <CardTitle>Fast-Moving Stock</CardTitle>
-          <CardDescription>Products with high turnover rates.</CardDescription>
+          <CardDescription>Products with high sales volume.</CardDescription>
         </CardHeader>
         <CardContent>
           <ProductTable products={fastMoving} />
@@ -114,7 +117,7 @@ export function AnalysisClient() {
         <CardHeader>
           <CardTitle>Slow-Moving Stock</CardTitle>
           <CardDescription>
-            Products with low turnover rates. Consider markdowns or promotions.
+            Products with low sales volume. Consider markdowns or promotions.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -139,7 +142,7 @@ function ProductTable({ products }: { products: ProductWithMovement[] }) {
       <TableHeader>
         <TableRow>
           <TableHead>Product</TableHead>
-          <TableHead className="text-right">Transactions</TableHead>
+          <TableHead className="text-right">Units Sold</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
