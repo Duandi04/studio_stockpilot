@@ -42,7 +42,6 @@ const productSchema = z.object({
   name: z.string().min(1, 'Product name is required.'),
   sku: z.string().min(1, 'SKU is required.'),
   category: z.string().min(1, 'Category is required.'),
-  description: z.string().optional(),
   initialStock: z.coerce.number().min(0).default(0),
   safetyStock: z.coerce.number().min(0).default(5),
   unit: z.string().min(1, 'Unit is required.'),
@@ -65,6 +64,7 @@ export function ProductForm({
   const [open, setOpen] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [generatedDescription, setGeneratedDescription] = useState('');
   const firestore = useFirestore();
   const auth = useAuth();
   const { toast } = useToast();
@@ -79,7 +79,6 @@ export function ProductForm({
         name: product.name,
         sku: product.sku,
         category: product.category,
-        description: '', // Not editing description for now
         initialStock: product.stockLevel, // Field represents current stock in edit mode
         safetyStock: product.safetyStock,
         unit: product.unit,
@@ -90,13 +89,13 @@ export function ProductForm({
         name: '',
         sku: '',
         category: '',
-        description: '',
         initialStock: 0,
         safetyStock: 5,
         unit: 'pcs',
         imageUrl: '',
       });
     }
+    setGeneratedDescription('');
   }, [open, mode, product, form]);
 
   const handleGenerateDescription = async () => {
@@ -120,7 +119,7 @@ export function ProductForm({
         additionalDetails: '',
       });
       if (result.description) {
-        form.setValue('description', result.description);
+        setGeneratedDescription(result.description);
       }
     } catch (error) {
       console.error('Failed to generate description:', error);
@@ -289,43 +288,37 @@ export function ProductForm({
             />
 
             {mode === 'add' && (
-                <FormField
-                    control={form.control}
-                    name="description"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Description</FormLabel>
-                        <FormControl>
-                            <div className="relative">
-                            <Textarea
-                                placeholder="Product description..."
-                                {...field}
-                            />
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={handleGenerateDescription}
-                                disabled={
-                                isGenerating ||
-                                !form.watch('name') ||
-                                !form.watch('category')
-                                }
-                                className="absolute bottom-2 right-2"
-                            >
-                                {isGenerating ? (
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                ) : (
-                                <Sparkles className="mr-2 h-4 w-4" />
-                                )}
-                                Generate
-                            </Button>
-                            </div>
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
+                <FormItem>
+                <FormLabel>Description</FormLabel>
+                <FormControl>
+                    <div className="relative">
+                    <Textarea
+                        placeholder="Generate a description with AI..."
+                        value={generatedDescription}
+                        readOnly
+                    />
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleGenerateDescription}
+                        disabled={
+                        isGenerating ||
+                        !form.watch('name') ||
+                        !form.watch('category')
+                        }
+                        className="absolute bottom-2 right-2"
+                    >
+                        {isGenerating ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                        <Sparkles className="mr-2 h-4 w-4" />
+                        )}
+                        Generate
+                    </Button>
+                    </div>
+                </FormControl>
+                </FormItem>
             )}
             
             <div className="grid grid-cols-3 gap-4">
