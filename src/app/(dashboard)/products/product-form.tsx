@@ -329,22 +329,29 @@ export function ProductForm({
             )}
             
             <div className="grid grid-cols-3 gap-4">
-              <FormField
-                control={form.control}
-                name={mode === 'add' ? 'initialStock' : 'safetyStock'}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      {mode === 'add' ? 'Initial Stock' : 'Current Stock'}
-                    </FormLabel>
+               {mode === 'add' ? (
+                <FormField
+                  control={form.control}
+                  name="initialStock"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Initial Stock</FormLabel>
+                      <FormControl>
+                        <Input type="number" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : (
+                 <FormItem>
+                    <FormLabel>Current Stock</FormLabel>
                     <FormControl>
-                      <Input type="number" {...field} readOnly={mode === 'edit'} />
+                      <Input type="number" value={product?.stockLevel} readOnly />
                     </FormControl>
-                    {mode === 'edit' && <p className="text-xs text-muted-foreground pt-1">Stock level is managed via stock movements.</p>}
-                    <FormMessage />
+                    <p className="text-xs text-muted-foreground pt-1">Stock is managed via movements.</p>
                   </FormItem>
-                )}
-              />
+              )}
               <FormField
                 control={form.control}
                 name="safetyStock"
