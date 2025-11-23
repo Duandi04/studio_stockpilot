@@ -9,7 +9,6 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
-  SidebarFooter,
 } from "@/components/ui/sidebar";
 import {
   LayoutDashboard,
@@ -18,12 +17,11 @@ import {
   Users,
   LineChart,
   Warehouse,
-  Settings,
-  HelpCircle,
   Activity,
   User as UserIcon,
 } from "lucide-react";
 import type { User } from '@/lib/types';
+import { useSidebar } from '@/components/ui/sidebar';
 
 
 const menuItems = [
@@ -46,11 +44,15 @@ interface AppSidebarProps {
 
 export function AppSidebar({ currentUser }: AppSidebarProps) {
   const pathname = usePathname();
+  const { setOpenMobile } = useSidebar();
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
 
   const visibleMenuItems = menuItems.filter(item => !item.adminOnly || isCurrentUserAdmin);
   const visibleBottomMenuItems = bottomMenuItems.filter(item => (!item.adminOnly || isCurrentUserAdmin) && !item.hidden);
 
+  const handleLinkClick = () => {
+    setOpenMobile(false);
+  }
 
   return (
     <Sidebar>
@@ -67,6 +69,7 @@ export function AppSidebar({ currentUser }: AppSidebarProps) {
               asChild
               isActive={pathname === item.href}
               tooltip={item.label}
+              onClick={handleLinkClick}
             >
               <Link href={item.href}>
                 <item.icon />
@@ -81,6 +84,7 @@ export function AppSidebar({ currentUser }: AppSidebarProps) {
                 asChild
                 isActive={pathname.startsWith(item.href)}
                 tooltip={item.label}
+                onClick={handleLinkClick}
                 >
                 <Link href={item.href}>
                     <item.icon />
