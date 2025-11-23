@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -32,9 +32,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { PlusCircle, Sparkles, Loader2, Pencil } from 'lucide-react';
-import { generateProductDescription } from '@/ai/flows/generate-product-description';
+import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Product } from '@/lib/types';
 
@@ -42,17 +40,15 @@ const productSchema = z.object({
   name: z.string().min(1, 'Product name is required.'),
   sku: z.string().min(1, 'SKU is required.'),
   category: z.string().min(1, 'Category is required.'),
-  initialStock: z.coerce.number().min(0).default(0),
   safetyStock: z.coerce.number().min(0).default(5),
   unit: z.string().min(1, 'Unit is required.'),
-  imageUrl: z.string().url().optional(),
 });
 
 type ProductFormData = z.infer<typeof productSchema>;
 
 interface ProductFormProps {
   mode?: 'add' | 'edit';
-  product?: Product;
+  product?: Product & { stockLevel?: number };
   children: React.ReactNode;
 }
 
@@ -62,9 +58,7 @@ export function ProductForm({
   children,
 }: ProductFormProps) {
   const [open, setOpen] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [generatedDescription, setGeneratedDescription] = useState('');
   const firestore = useFirestore();
   const auth = useAuth();
   const { toast } = useToast();
@@ -79,59 +73,20 @@ export function ProductForm({
         name: product.name,
         sku: product.sku,
         category: product.category,
-        initialStock: product.stockLevel, // Field represents current stock in edit mode
         safetyStock: product.safetyStock,
         unit: product.unit,
-        imageUrl: product.imageUrl,
       });
     } else {
       form.reset({
         name: '',
         sku: '',
         category: '',
-        initialStock: 0,
         safetyStock: 5,
         unit: 'pcs',
-        imageUrl: '',
       });
     }
-    setGeneratedDescription('');
   }, [open, mode, product, form]);
 
-  const handleGenerateDescription = async () => {
-    const productName = form.getValues('name');
-    const category = form.getValues('category');
-
-    if (!productName || !category) {
-      toast({
-        variant: 'destructive',
-        title: 'Name and Category Required',
-        description:
-          'Please enter a product name and category before generating a description.',
-      });
-      return;
-    }
-    setIsGenerating(true);
-    try {
-      const result = await generateProductDescription({
-        productName,
-        category,
-        additionalDetails: '',
-      });
-      if (result.description) {
-        setGeneratedDescription(result.description);
-      }
-    } catch (error) {
-      console.error('Failed to generate description:', error);
-      toast({
-        variant: 'destructive',
-        title: 'AI Generation Failed',
-        description: 'Could not generate a description. Please try again.',
-      });
-    } finally {
-      setIsGenerating(false);
-    }
-  };
 
   const onSubmit = async (data: ProductFormData) => {
     if (!firestore || !auth?.currentUser) {
@@ -157,10 +112,10 @@ export function ProductForm({
      try {
       const b = writeBatch(firestore);
       const productsRef = collection(firestore, 'products');
-      const stockMovementsRef = collection(firestore, 'stock_movements');
       
       const productRef = doc(productsRef);
       const productId = productRef.id;
+      
       b.set(productRef, {
         id: productId,
         name: data.name,
@@ -168,25 +123,11 @@ export function ProductForm({
         category: data.category,
         unit: data.unit,
         safetyStock: data.safetyStock,
-        stockLevel: data.initialStock,
         imageUrl: `https://picsum.photos/seed/${productId}/400/400`,
-        imageHint: data.category.toLowerCase(),
+        imageHint: data.category.toLowerCase().split(' ')[0] || 'product',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-
-      if (data.initialStock > 0) {
-        const stockMovementRef = doc(stockMovementsRef);
-        b.set(stockMovementRef, {
-          id: stockMovementRef.id,
-          productId: productId,
-          type: 'incoming',
-          quantity: data.initialStock,
-          date: serverTimestamp(),
-          userId: auth.currentUser!.uid,
-          batchId: stockMovementRef.id,
-        });
-      }
 
       await b.commit();
       toast({
@@ -214,8 +155,6 @@ export function ProductForm({
             category: data.category,
             safetyStock: data.safetyStock,
             unit: data.unit,
-            // Not updating stockLevel directly from here to prevent inconsistencies.
-            // Stock level should only be changed via stock movements.
             updatedAt: serverTimestamp(),
         });
          toast({
@@ -286,57 +225,9 @@ export function ProductForm({
                 </FormItem>
               )}
             />
-
-            {mode === 'add' && (
-                <FormItem>
-                <FormLabel>Description</FormLabel>
-                <FormControl>
-                    <div className="relative">
-                    <Textarea
-                        placeholder="Generate a description with AI..."
-                        value={generatedDescription}
-                        readOnly
-                    />
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleGenerateDescription}
-                        disabled={
-                        isGenerating ||
-                        !form.watch('name') ||
-                        !form.watch('category')
-                        }
-                        className="absolute bottom-2 right-2"
-                    >
-                        {isGenerating ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        ) : (
-                        <Sparkles className="mr-2 h-4 w-4" />
-                        )}
-                        Generate
-                    </Button>
-                    </div>
-                </FormControl>
-                </FormItem>
-            )}
             
             <div className="grid grid-cols-3 gap-4">
-               {mode === 'add' ? (
-                <FormField
-                  control={form.control}
-                  name="initialStock"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Initial Stock</FormLabel>
-                      <FormControl>
-                        <Input type="number" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              ) : (
+               {mode === 'edit' && (
                  <FormItem>
                     <FormLabel>Current Stock</FormLabel>
                     <FormControl>

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -99,13 +100,13 @@ export default function SeederPage() {
       if (productsSnapshot.empty) {
         const batch = writeBatch(firestore);
         const stockMovementsRef = collection(firestore, 'stock_movements');
+        const productsRef = collection(firestore, 'products');
 
         for (const productData of initialProducts) {
-          const productRef = doc(collection(firestore, 'products'));
+          const productRef = doc(productsRef);
           const productId = productRef.id;
           const initialStock = Math.floor(Math.random() * 100) + 50;
           const outgoingQty = Math.floor(initialStock / 4);
-          const finalStock = initialStock - outgoingQty;
 
           // Create Product
           batch.set(productRef, {
@@ -115,13 +116,12 @@ export default function SeederPage() {
             category: productData.category,
             safetyStock: productData.safetyStock,
             unit: productData.unit,
-            stockLevel: finalStock, // Set final stock level
             imageUrl: `https://picsum.photos/seed/${productId}/400/400`,
             imageHint: productData.category.toLowerCase(),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
-          addLog(`📝 Prepared product: ${productData.name} with final stock ${finalStock}`);
+          addLog(`📝 Prepared product: ${productData.name}`);
 
           const batchId = doc(stockMovementsRef).id; // Unique ID for this batch
 

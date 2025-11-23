@@ -28,7 +28,7 @@ export const users: Omit<User, 'id'>[] = [
   },
 ];
 
-export const initialProducts: Omit<Product, 'id' | 'imageUrl' | 'imageHint' | 'stockLevel'>[] = [
+export const initialProducts: Omit<Product, 'id' | 'imageUrl' | 'imageHint'>[] = [
     {
         name: 'Industrial Gearbox',
         sku: 'IGB-001',

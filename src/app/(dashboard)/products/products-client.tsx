@@ -55,9 +55,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { Product } from '@/lib/types';
-import { useFirestore } from '@/firebase';
-import { doc, deleteDoc } from 'firebase/firestore';
+import type { Product, StockMovement } from '@/lib/types';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, doc, deleteDoc } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { UserContext } from '@/context/user-context';
@@ -76,11 +76,13 @@ import {
 } from '@tanstack/react-table';
 import { Input } from '@/components/ui/input';
 
+type ProductWithStock = Product & { stockLevel: number };
+
 interface ProductsClientProps {
   products: Product[];
 }
 
-function ProductDetailsDialog({ product, children }: { product: Product | null; children: React.ReactNode }) {
+function ProductDetailsDialog({ product, children }: { product: ProductWithStock | null; children: React.ReactNode }) {
     const [open, setOpen] = useState(false);
     if (!product) return null;
 
@@ -148,13 +150,40 @@ export function ProductsClient({ products }: ProductsClientProps) {
   const { toast } = useToast();
   const { currentUser } = useContext(UserContext);
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
+
+  const stockMovementsQuery = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'stock_movements') : null),
+    [firestore]
+  );
+  const { data: stockMovements } = useCollection<StockMovement>(stockMovementsQuery);
+
+  const productsWithStock = useMemo<ProductWithStock[]>(() => {
+    if (!products || !stockMovements) {
+        return products.map(p => ({ ...p, stockLevel: 0 }));
+    }
+
+    const stockLevels = new Map<string, number>();
+    stockMovements.forEach(m => {
+        const currentStock = stockLevels.get(m.productId) || 0;
+        if (m.type === 'incoming') {
+            stockLevels.set(m.productId, currentStock + m.quantity);
+        } else {
+            stockLevels.set(m.productId, currentStock - m.quantity);
+        }
+    });
+
+    return products.map(p => ({
+        ...p,
+        stockLevel: stockLevels.get(p.id) || 0,
+    }));
+  }, [products, stockMovements]);
   
   const productCategories = useMemo(() => {
     const categories = new Set(products.map(p => p.category));
     return Array.from(categories);
   }, [products]);
 
-  const columns: ColumnDef<Product>[] = useMemo(() => [
+  const columns: ColumnDef<ProductWithStock>[] = useMemo(() => [
     {
       accessorKey: 'imageUrl',
       header: () => <span className="sr-only">Image</span>,
@@ -262,7 +291,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
   ], [isCurrentUserAdmin]);
 
   const table = useReactTable({
-    data: products,
+    data: productsWithStock,
     columns,
     state: {
       sorting,

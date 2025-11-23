@@ -94,24 +94,38 @@ export default function DashboardPage() {
 
   const stockMovementsQuery = useMemoFirebase(
     () =>
-      firestore && isCurrentUserAdmin
+      firestore
         ? query(
             collection(firestore, 'stock_movements'),
             orderBy('date', 'desc'),
-            limit(5)
+            isCurrentUserAdmin ? limit(5) : undefined
           )
         : null,
     [firestore, isCurrentUserAdmin]
   );
   const { data: stockMovements, isLoading: movementsLoading } = useCollection<StockMovement>(stockMovementsQuery);
+
+  const productStockLevels = useMemo(() => {
+    if (!stockMovements) return new Map<string, number>();
+    const levels = new Map<string, number>();
+    stockMovements.forEach(m => {
+        const currentStock = levels.get(m.productId) || 0;
+        if (m.type === 'incoming') {
+            levels.set(m.productId, currentStock + m.quantity);
+        } else {
+            levels.set(m.productId, currentStock - m.quantity);
+        }
+    });
+    return levels;
+  }, [stockMovements]);
   
 
   const lowStockProducts =
-    products?.filter((p) => p.stockLevel < p.safetyStock).length ?? 0;
+    products?.filter((p) => (productStockLevels.get(p.id) || 0) < p.safetyStock).length ?? 0;
 
-  const isLoading = productsLoading || (isCurrentUserAdmin && (movementsLoading || areAllUsersLoading));
+  const isLoading = productsLoading || movementsLoading || (isCurrentUserAdmin && areAllUsersLoading);
   const isUserCardLoading = isCurrentUserAdmin ? areAllUsersLoading : false;
-  const recentTransactions = stockMovements || [];
+  const recentTransactions = stockMovements?.slice(0, 5) || [];
 
 
   return (
@@ -134,7 +148,7 @@ export default function DashboardPage() {
           description="Items below safety stock level"
           icon={AlertTriangle}
           iconClass="text-destructive"
-          isLoading={productsLoading}
+          isLoading={productsLoading || movementsLoading}
         />
         <DashboardCard
           title="Total Users"

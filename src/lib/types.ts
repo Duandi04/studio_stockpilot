@@ -13,7 +13,6 @@ export type Product = {
   name: string;
   sku: string;
   category: string;
-  stockLevel: number;
   safetyStock: number;
   unit: string;
   imageUrl: string;

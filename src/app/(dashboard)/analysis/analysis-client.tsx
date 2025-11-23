@@ -27,7 +27,7 @@ import { UserContext } from "@/context/user-context";
 // Define a simple threshold for classification
 const FAST_MOVING_THRESHOLD = 5; // More than 5 "outgoing" movements
 
-type ProductWithMovement = Product & {
+type AnalyzedProduct = Product & {
   movementCount: number;
   status: "Fast-Moving" | "Slow-Moving";
 };
@@ -128,7 +128,7 @@ export function AnalysisClient() {
   );
 }
 
-function ProductTable({ products }: { products: ProductWithMovement[] }) {
+function ProductTable({ products }: { products: AnalyzedProduct[] }) {
   if (products.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
