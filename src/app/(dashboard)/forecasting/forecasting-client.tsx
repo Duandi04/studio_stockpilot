@@ -54,6 +54,7 @@ export function ForecastingClient() {
   const [productId, setProductId] = useState<string | null>(null);
   const [forecastDays, setForecastDays] = useState<string>('7');
   const [isLoading, setIsLoading] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(false);
   const [result, setResult] = useState<AnalyzeStockTrendsOutput | null>(null);
   const [chartData, setChartData] = useState<any[]>([]);
 
@@ -111,6 +112,9 @@ export function ForecastingClient() {
   };
 
   const handlePrint = () => {
+    if (!result) return;
+    setIsPrinting(true);
+
     const chartComponent = (
         <div style={{ width: '100%', height: '300px' }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -139,13 +143,17 @@ export function ForecastingClient() {
     
     const chartHtml = renderToStaticMarkup(chartComponent);
     const productName = products?.find((p) => p.id === productId)?.name || 'Selected Product';
-    const globalsCss = Array.from(document.styleSheets).find(s => s.href?.includes('globals.css'))?.href || '';
+    
+    // Find the href of the main stylesheet
+    const stylesheetUrl = Array.from(document.styleSheets).find(
+        s => s.href && s.href.includes('main-')
+    )?.href || '';
 
     const printContent = `
       <html>
         <head>
           <title>Print Forecast - ${productName}</title>
-          ${globalsCss ? `<link rel="stylesheet" href="${globalsCss}">` : ''}
+          ${stylesheetUrl ? `<link rel="stylesheet" href="${stylesheetUrl}">` : ''}
           <style>
             @media print {
                 body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -157,6 +165,7 @@ export function ForecastingClient() {
             .recharts-surface { overflow: visible; }
             .print-card { border: 1px solid #e2e8f0; border-radius: 0.5rem; padding: 1.5rem; margin-bottom: 1.5rem; }
             .print-card-title { font-size: 1.25rem; font-weight: 600; }
+            pre { white-space: pre-wrap; font-family: monospace; background-color: #f1f5f9; padding: 1rem; border-radius: 0.5rem; }
           </style>
         </head>
         <body>
@@ -165,32 +174,65 @@ export function ForecastingClient() {
           <hr />
           <div class="print-card">
             <h3 class="print-card-title">Forecast Visualization</h3>
-            ${chartHtml}
+            <div id="chart-container">${chartHtml}</div>
           </div>
           <div class="print-card">
             <h3 class="print-card-title">AI Analysis</h3>
-            <p>${result?.analysis}</p>
+            <p>${result.analysis}</p>
           </div>
            <div class="print-card">
             <h3 class="print-card-title">Forecast Details</h3>
-            <pre style="white-space: pre-wrap; font-family: monospace;">${result?.forecast}</pre>
+            <pre>${result.forecast}</pre>
           </div>
           <div class="print-card">
             <h3 class="print-card-title">Recommendations</h3>
-            <p>${result?.recommendations}</p>
+            <p>${result.recommendations}</p>
           </div>
         </body>
       </html>
     `;
+
     const printWindow = window.open('', '', 'height=800,width=800');
     if (printWindow) {
       printWindow.document.write(printContent);
       printWindow.document.close();
-      printWindow.onload = () => {
-        printWindow.focus();
-        printWindow.print();
-        printWindow.close();
+
+      const images = printWindow.document.images;
+      let loadedImages = 0;
+      const totalImages = images.length;
+      
+      const checkImagesLoaded = () => {
+          if (loadedImages === totalImages) {
+              printWindow.focus();
+              printWindow.print();
+              printWindow.close();
+              setIsPrinting(false);
+          }
+      };
+
+      if (totalImages === 0) {
+          // If no images, print immediately
+          setTimeout(() => {
+              printWindow.focus();
+              printWindow.print();
+              printWindow.close();
+              setIsPrinting(false);
+          }, 500); // Small delay to ensure content is painted
+      } else {
+          Array.from(images).forEach(img => {
+              img.onload = () => {
+                  loadedImages++;
+                  checkImagesLoaded();
+              };
+              // If an image fails to load, still count it to avoid blocking print forever
+              img.onerror = () => {
+                  loadedImages++;
+                  checkImagesLoaded();
+              };
+          });
       }
+    } else {
+        setIsPrinting(false);
     }
   };
   
@@ -382,9 +424,13 @@ export function ForecastingClient() {
             </div>
           </div>
           <div className="flex justify-center">
-            <Button onClick={handlePrint} variant="outline">
-              <Printer className="mr-2 h-4 w-4" />
-              Print Forecast
+            <Button onClick={handlePrint} variant="outline" disabled={isPrinting}>
+              {isPrinting ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Printer className="mr-2 h-4 w-4" />
+              )}
+              {isPrinting ? 'Preparing...' : 'Print Forecast'}
             </Button>
           </div>
         </>
@@ -392,5 +438,3 @@ export function ForecastingClient() {
     </div>
   );
 }
-
-    

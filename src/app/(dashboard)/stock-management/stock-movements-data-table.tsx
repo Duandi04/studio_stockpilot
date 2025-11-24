@@ -37,6 +37,7 @@ import {
   Download,
   Eye as EyeIcon,
   Printer,
+  Loader2,
 } from 'lucide-react';
 import type { StockMovement, Product } from '@/lib/types';
 import { format } from 'date-fns';
@@ -63,6 +64,7 @@ function StockMovementDetailsDialog({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = React.useState(false);
+  const [isPrinting, setIsPrinting] = React.useState(false);
 
   if (!movement) return null;
 
@@ -75,9 +77,10 @@ function StockMovementDetailsDialog({
   const expiryDate = (movement.expiryDate as any)?.toDate?.();
 
   const handlePrintQr = () => {
+    setIsPrinting(true);
     const canvas = document.querySelector('#qr-code-to-print canvas') as HTMLCanvasElement;
     if (canvas) {
-        const qrImage = canvas.toDataURL('image/png');
+        const qrImageSrc = canvas.toDataURL('image/png');
         const printWindow = window.open('', '', 'height=400,width=400');
         if (printWindow) {
             printWindow.document.write('<html><head><title>Print QR Code</title>');
@@ -85,21 +88,34 @@ function StockMovementDetailsDialog({
             printWindow.document.write('</head><body>');
             printWindow.document.write(`<h3>${product?.name || 'Transaction'}</h3>`);
             printWindow.document.write(`<p>Batch ID: ${movement.batchId.substring(0, 8)}...</p>`);
+            
             const img = printWindow.document.createElement('img');
-            img.src = qrImage;
+            img.src = qrImageSrc;
             img.style.width = '200px';
             img.style.height = '200px';
-            
+
             img.onload = () => {
                 printWindow.document.body.appendChild(img);
                 printWindow.focus();
                 printWindow.print();
                 printWindow.close();
+                setIsPrinting(false);
             };
-            
+
+            img.onerror = () => {
+                // Handle image load error if needed
+                printWindow.close();
+                setIsPrinting(false);
+            };
+
             printWindow.document.write('</body></html>');
             printWindow.document.close();
+
+        } else {
+            setIsPrinting(false);
         }
+    } else {
+        setIsPrinting(false);
     }
   };
 
@@ -159,9 +175,13 @@ function StockMovementDetailsDialog({
           <Button variant="outline" onClick={() => setOpen(false)}>
             Close
           </Button>
-          <Button onClick={handlePrintQr}>
-            <Printer className="mr-2 h-4 w-4" />
-            Print QR
+          <Button onClick={handlePrintQr} disabled={isPrinting}>
+            {isPrinting ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+                <Printer className="mr-2 h-4 w-4" />
+            )}
+            {isPrinting ? 'Printing...' : 'Print QR'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -468,5 +488,3 @@ export function StockMovementsDataTable({
     </Card>
   );
 }
-
-    
