@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -38,6 +38,7 @@ import {
   ScanLine,
   CalendarIcon,
   X,
+  Upload,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -48,6 +49,7 @@ import { format } from 'date-fns';
 import { StockMovementsDataTable } from './stock-movements-data-table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import QrScanner from 'react-qr-scanner';
+import QrScannerUtil from 'qr-scanner';
 import { useTranslations } from 'next-intl';
 
 interface StockClientProps {
@@ -80,6 +82,8 @@ export function StockClient({
   const { toast } = useToast();
   const [isScanning, setIsScanning] = useState(false);
   const [isCameraReady, setIsCameraReady] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
 
   const incomingForm = useForm<z.infer<typeof incomingSchema>>({
@@ -205,8 +209,7 @@ export function StockClient({
   };
 
   const handleScanSuccess = (result: { text: string } | null | undefined) => {
-    // Robust check to ensure result is a valid object with a text property.
-    if (result && typeof result === 'object' && typeof result.text === 'string' && result.text.trim() !== '') {
+    if (result && typeof result.text === 'string' && result.text.trim()) {
       const scannedBatchId = result.text.trim();
       const isValidBatch = batches.some(b => b.id === scannedBatchId && b.remainingQuantity > 0);
 
@@ -225,7 +228,6 @@ export function StockClient({
         });
       }
     }
-    // If result is null, undefined, or not in the expected format, do nothing.
   };
 
 
@@ -238,12 +240,12 @@ export function StockClient({
         if (error.name === 'NotAllowedError') {
             title = t('toast_camera_denied_title');
             description = t('toast_camera_denied_desc');
-        } else if (error.name === 'NotFoundError') {
-            title = 'Camera Not Found';
-            description = 'No camera was found on your device.';
+        } else if (error.name === 'NotFoundError' || (error.message && error.message.includes('Device not found'))) {
+            title = t('toast_camera_not_found_title');
+            description = t('toast_camera_not_found_desc');
         } else if (error.message && error.message.toLowerCase().includes('could not start video source')) {
-            title = 'Could not start camera';
-            description = 'Failed to start video source. Please ensure another app is not using the camera and try again.';
+            title = t('toast_camera_start_error_title');
+            description = t('toast_camera_start_error_desc');
         }
     }
 
@@ -262,6 +264,9 @@ export function StockClient({
         setIsCameraReady(false);
         try {
           stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
           setIsCameraReady(true);
         } catch (err) {
           handleScanError(err);
@@ -278,6 +283,27 @@ export function StockClient({
     };
   }, [isScanning]);
 
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const result = await QrScannerUtil.scanImage(file, { returnDetailedScanResult: true });
+      handleScanSuccess({ text: result.data });
+    } catch (error: any) {
+      console.error(error);
+      toast({
+        variant: 'destructive',
+        title: t('toast_upload_scan_error_title'),
+        description: t('toast_upload_scan_error_desc'),
+      });
+    }
+  };
+
+  const handleUploadClick = () => {
+    fileInputRef.current?.click();
+  };
 
   
   return (
@@ -522,7 +548,7 @@ export function StockClient({
                  {!isCameraReady && (
                     <div className="flex flex-col items-center gap-2 text-muted-foreground">
                         <Loader2 className="h-8 w-8 animate-spin" />
-                        <p>Starting camera...</p>
+                        <p>{t('starting_camera')}</p>
                     </div>
                  )}
                  {isCameraReady && (
@@ -538,6 +564,17 @@ export function StockClient({
                  )}
                  <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
             </div>
+             <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              accept="image/*"
+              className="hidden"
+            />
+            <Button variant="outline" onClick={handleUploadClick}>
+              <Upload className="mr-2 h-4 w-4" />
+              {t('upload_button')}
+            </Button>
              <Button variant="outline" onClick={() => setIsScanning(false)}>
                 <X className="mr-2 h-4 w-4" />
                 {t('cancel_button')}

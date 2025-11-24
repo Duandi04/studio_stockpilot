@@ -221,8 +221,10 @@
       "batch_item_qty": "Jml: {quantity}",
       "save_outgoing_button": "Simpan Stok Keluar",
       "scan_dialog_title": "Pindai Kode QR Batch",
-      "scan_dialog_desc": "Posisikan kode QR di dalam bingkai untuk memindainya.",
+      "scan_dialog_desc": "Posisikan kode QR di dalam bingkai atau unggah gambar.",
       "cancel_button": "Batal",
+      "upload_button": "Unggah Gambar QR",
+      "starting_camera": "Menyalakan kamera...",
       "toast_missing_info_title": "Informasi Hilang",
       "toast_missing_info_desc": "Pengguna atau database tidak tersedia. Silakan coba lagi.",
       "toast_incoming_success_title": "Batch Disimpan",
@@ -237,8 +239,14 @@
       "toast_invalid_batch_desc": "Kode QR yang dipindai tidak sesuai dengan batch yang valid dengan stok yang tersedia.",
       "toast_camera_denied_title": "Akses Kamera Ditolak",
       "toast_camera_denied_desc": "Harap berikan izin kamera di pengaturan browser Anda.",
+      "toast_camera_not_found_title": "Kamera Tidak Ditemukan",
+      "toast_camera_not_found_desc": "Tidak ada kamera yang ditemukan di perangkat ini.",
+      "toast_camera_start_error_title": "Eror Kamera",
+      "toast_camera_start_error_desc": "Tidak dapat memulai kamera. Mungkin sedang digunakan oleh aplikasi lain.",
       "toast_scan_error_title": "Eror Pindai",
-      "toast_scan_error_desc": "Tidak dapat memindai kode QR. Silakan coba lagi."
+      "toast_scan_error_desc": "Tidak dapat memindai kode QR. Silakan coba lagi.",
+      "toast_upload_scan_error_title": "Gagal Memindai Unggahan",
+      "toast_upload_scan_error_desc": "Tidak dapat menemukan kode QR di gambar yang diunggah."
     },
     "details_dialog": {
       "title": "Detail Transaksi",
