@@ -30,7 +30,6 @@ import {
   doc,
   writeBatch,
   serverTimestamp,
-  increment,
 } from 'firebase/firestore';
 import {
   Loader2,
@@ -51,6 +50,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import QrScanner from 'react-qr-scanner';
 import QrScannerUtil from 'qr-scanner';
 import { useTranslations } from 'next-intl';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+
 
 interface StockClientProps {
   products: Product[];
@@ -81,8 +82,8 @@ export function StockClient({
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isScanning, setIsScanning] = useState(false);
-  const [isCameraReady, setIsCameraReady] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const [hasCameraPermission, setHasCameraPermission] = useState(true);
+  const videoRef = React.useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
 
@@ -229,6 +230,12 @@ export function StockClient({
       }
     }
   };
+  
+  const handleSafeScan = (result: any) => {
+    if (result) {
+        handleScanSuccess(result);
+    }
+  };
 
 
   const handleScanError = (error: any) => {
@@ -248,39 +255,33 @@ export function StockClient({
             description = t('toast_camera_start_error_desc');
         }
     }
-
+    setHasCameraPermission(false);
     toast({
       variant: 'destructive',
       title: title,
       description: description,
     });
-    setIsScanning(false);
+    // Do not close scanner on error, let user see the message and close manually
   };
   
    useEffect(() => {
-    let stream: MediaStream | null = null;
-    const openCamera = async () => {
-      if (isScanning) {
-        setIsCameraReady(false);
+    if (isScanning) {
+      const getCameraPermission = async () => {
         try {
-          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          setHasCameraPermission(true);
+  
           if (videoRef.current) {
             videoRef.current.srcObject = stream;
           }
-          setIsCameraReady(true);
-        } catch (err) {
-          handleScanError(err);
+        } catch (error) {
+          console.error('Error accessing camera:', error);
+          handleScanError(error);
         }
-      }
-    };
-    
-    openCamera();
-    
-    return () => {
-      if (stream) {
-        stream.getTracks().forEach(track => track.stop());
-      }
-    };
+      };
+  
+      getCameraPermission();
+    }
   }, [isScanning]);
 
 
@@ -545,22 +546,23 @@ export function StockClient({
                 </DialogDescription>
             </DialogHeader>
             <div className="p-4 rounded-lg overflow-hidden relative aspect-square bg-muted flex items-center justify-center">
-                 {!isCameraReady && (
-                    <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                        <Loader2 className="h-8 w-8 animate-spin" />
-                        <p>{t('starting_camera')}</p>
-                    </div>
-                 )}
-                 {isCameraReady && (
-                    <QrScanner
-                        delay={300}
-                        onError={handleScanError}
-                        onScan={handleScanSuccess}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                        constraints={{
-                            video: { facingMode: 'environment' }
-                        }}
-                    />
+                 {!hasCameraPermission ? (
+                    <Alert variant="destructive">
+                        <AlertTitle>{t('toast_camera_denied_title')}</AlertTitle>
+                        <AlertDescription>
+                            {t('toast_camera_denied_desc')}
+                        </AlertDescription>
+                    </Alert>
+                 ) : (
+                    <>
+                        <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline />
+                        <QrScanner
+                            onScan={handleSafeScan}
+                            onError={handleScanError}
+                            video={videoRef.current || undefined}
+                            style={{ display: 'none' }}
+                        />
+                    </>
                  )}
                  <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
             </div>
@@ -587,3 +589,5 @@ export function StockClient({
     </div>
   );
 }
+
+    
