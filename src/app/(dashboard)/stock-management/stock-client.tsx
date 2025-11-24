@@ -37,6 +37,7 @@ import {
   QrCode as QrCodeIcon,
   ScanLine,
   CalendarIcon,
+  X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -45,6 +46,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { StockMovementsDataTable } from './stock-movements-data-table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import QrScanner from 'react-qr-scanner';
 
 
 interface StockClientProps {
@@ -74,6 +77,7 @@ export function StockClient({
   const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const [isScanning, setIsScanning] = useState(false);
 
   const incomingForm = useForm<z.infer<typeof incomingSchema>>({
     resolver: zodResolver(incomingSchema),
@@ -207,25 +211,44 @@ export function StockClient({
     }
   };
 
-  const handleScan = () => {
-    const availableBatches = batches.filter(b => b.remainingQuantity > 0);
-    if (availableBatches.length === 0) {
+  const handleScanSuccess = (result: any) => {
+    if (result) {
+      const scannedBatchId = result.text;
+      const isValidBatch = batches.some(b => b.id === scannedBatchId && b.remainingQuantity > 0);
+
+      if (isValidBatch) {
+        outgoingForm.setValue('batchId', scannedBatchId);
+        setIsScanning(false);
+        toast({
+          title: 'Scan Successful',
+          description: `Batch ID: ${scannedBatchId.substring(0, 8)}... populated.`,
+        });
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Invalid Batch',
+          description: 'The scanned QR code does not correspond to a valid batch with available stock.',
+        });
+      }
+    }
+  };
+
+  const handleScanError = (error: any) => {
+    console.error('QR Scan Error:', error);
+    if (error.name === 'NotAllowedError') {
       toast({
         variant: 'destructive',
-        title: 'No Batches Available',
-        description: 'There are no stock batches available to scan.',
+        title: 'Camera Access Denied',
+        description: 'Please grant camera permission in your browser settings.',
       });
-      return;
+    } else {
+      toast({
+        variant: 'destructive',
+        title: 'Scan Error',
+        description: 'Could not scan the QR code. Please try again.',
+      });
     }
-    const randomBatch = availableBatches[Math.floor(Math.random() * availableBatches.length)];
-    outgoingForm.setValue('batchId', randomBatch.id);
-    toast({
-      title: 'Batch Scanned',
-      description: `Simulated scan of batch: ${randomBatch.id.substring(
-        0,
-        8
-      )}...`,
-    });
+    setIsScanning(false);
   };
 
   
@@ -421,7 +444,7 @@ export function StockClient({
                             })}
                           </SelectContent>
                         </Select>
-                        <Button type="button" variant="outline" size="icon" onClick={handleScan}>
+                        <Button type="button" variant="outline" size="icon" onClick={() => setIsScanning(true)}>
                             <ScanLine className="h-4 w-4" />
                         </Button>
                         </div>
@@ -459,9 +482,36 @@ export function StockClient({
           </Card>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={isScanning} onOpenChange={setIsScanning}>
+        <DialogContent className="max-w-md">
+            <DialogHeader>
+                <DialogTitle>Scan Batch QR Code</DialogTitle>
+                <DialogDescription>
+                    Position the QR code within the frame to scan it.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="p-4 rounded-lg overflow-hidden relative aspect-square">
+                 <QrScanner
+                    delay={300}
+                    onError={handleScanError}
+                    onScan={handleScanSuccess}
+                    style={{ width: '100%' }}
+                    constraints={{
+                        video: { facingMode: 'environment' }
+                    }}
+                 />
+                 <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
+            </div>
+             <Button variant="outline" onClick={() => setIsScanning(false)}>
+                <X className="mr-2 h-4 w-4" />
+                Cancel
+            </Button>
+        </DialogContent>
+      </Dialog>
+
+
       <StockMovementsDataTable movements={movements} products={products} />
     </div>
   );
 }
-
-    
