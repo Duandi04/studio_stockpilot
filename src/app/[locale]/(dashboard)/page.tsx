@@ -154,13 +154,15 @@ export default function DashboardPage() {
           iconClass="text-destructive"
           isLoading={productsLoading || movementsLoading}
         />
-        <DashboardCard
-          title={t('total_users')}
-          value={canViewUsers && allUsers ? allUsers.length : 'N/A'}
-          description={canViewUsers ? t('total_users_desc') : t('total_users_na')}
-          icon={Users}
-          isLoading={isUserCardLoading}
-        />
+        {canViewUsers && (
+            <DashboardCard
+                title={t('total_users')}
+                value={allUsers ? allUsers.length : 0}
+                description={t('total_users_desc')}
+                icon={Users}
+                isLoading={isUserCardLoading}
+            />
+        )}
       </div>
       <div className="grid gap-4 mt-6 md:grid-cols-2 lg:grid-cols-7">
         <Card className="lg:col-span-4">
