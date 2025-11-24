@@ -121,7 +121,6 @@
       "category_placeholder": "e.g., Machinery Parts",
       "description_label": "Description",
       "description_placeholder": "Enter a detailed product description...",
-      "generate_ai_button": "Generate with AI",
       "safety_stock_label": "Safety Stock",
       "unit_label": "Unit",
       "unit_placeholder": "e.g., pcs, kg",
@@ -137,18 +136,7 @@
       "toast_save_error_title": "Error saving product",
       "toast_edit_success_title": "Success",
       "toast_edit_success_desc": "Product \"{name}\" has been updated.",
-      "toast_update_error_title": "Error updating product",
-      "ai_dialog": {
-        "title": "Generate AI Description",
-        "description": "Provide additional details to help the AI generate a better description.",
-        "product_name": "Product Name",
-        "category": "Category",
-        "not_set": "Not yet set",
-        "details_label": "Additional Keywords/Details",
-        "details_placeholder": "e.g., heavy-duty, rust-proof, specific materials or features...",
-        "cancel": "Cancel",
-        "generate": "Generate"
-      }
+      "toast_update_error_title": "Error updating product"
     },
     "details_dialog": {
       "description": "Description",

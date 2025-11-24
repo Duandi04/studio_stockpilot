@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -34,12 +34,10 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Product } from '@/lib/types';
 import { useTranslations } from 'next-intl';
-import { generateProductDescription } from '@/ai/flows/generate-product-description';
 
 const productSchema = z.object({
   name: z.string().min(1, 'Product name is required.'),
@@ -57,71 +55,6 @@ interface ProductFormProps {
   mode?: 'add' | 'edit';
   product?: Product & { stockLevel?: number };
   children: React.ReactNode;
-}
-
-function GenerateDescriptionDialog({ children, onGenerate, form }: { children: React.ReactNode, onGenerate: (desc: string) => void, form: any }) {
-    const t = useTranslations("ProductsPage.form.ai_dialog");
-    const [open, setOpen] = useState(false);
-    const [isGenerating, setIsGenerating] = useState(false);
-    const [additionalDetails, setAdditionalDetails] = useState('');
-    
-    const productName = useWatch({ control: form.control, name: 'name' });
-    const category = useWatch({ control: form.control, name: 'category' });
-
-    const handleGenerate = async () => {
-        if (!productName || !category) {
-            // This should ideally be handled by disabling the button
-            return;
-        }
-        setIsGenerating(true);
-        try {
-            const result = await generateProductDescription({
-                productName,
-                category,
-                additionalDetails,
-            });
-            onGenerate(result.description);
-            setOpen(false);
-        } catch (error) {
-            console.error(error);
-        } finally {
-            setIsGenerating(false);
-        }
-    }
-
-    return (
-        <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>{children}</DialogTrigger>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>{t('title')}</DialogTitle>
-                    <DialogDescription>{t('description')}</DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4 py-4">
-                    <div className="p-4 rounded-md border bg-muted/50 text-sm">
-                        <p><strong>{t('product_name')}:</strong> {productName || t('not_set')}</p>
-                        <p><strong>{t('category')}:</strong> {category || t('not_set')}</p>
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="additional-details">{t('details_label')}</Label>
-                        <Textarea 
-                            id="additional-details"
-                            placeholder={t('details_placeholder')}
-                            value={additionalDetails}
-                            onChange={(e) => setAdditionalDetails(e.target.value)}
-                        />
-                    </div>
-                </div>
-                <DialogFooter>
-                    <Button variant="outline" onClick={() => setOpen(false)}>{t('cancel')}</Button>
-                    <Button onClick={handleGenerate} disabled={isGenerating || !productName || !category}>
-                        {isGenerating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        {t('generate')}
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    )
 }
 
 export function ProductForm({
@@ -307,15 +240,7 @@ export function ProductForm({
               name="description"
               render={({ field }) => (
                 <FormItem>
-                    <div className="flex items-center justify-between">
-                        <FormLabel>{t('description_label')}</FormLabel>
-                        <GenerateDescriptionDialog onGenerate={(desc) => form.setValue('description', desc)} form={form}>
-                            <Button type="button" variant="outline" size="sm">
-                                <Sparkles className="mr-2 h-4 w-4" />
-                                {t('generate_ai_button')}
-                            </Button>
-                        </GenerateDescriptionDialog>
-                    </div>
+                  <FormLabel>{t('description_label')}</FormLabel>
                   <FormControl>
                     <Textarea placeholder={t('description_placeholder')} {...field} rows={4} />
                   </FormControl>

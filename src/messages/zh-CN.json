@@ -121,7 +121,6 @@
       "category_placeholder": "例如，机械零件",
       "description_label": "描述",
       "description_placeholder": "输入详细的产品描述...",
-      "generate_ai_button": "使用AI生成",
       "safety_stock_label": "安全库存",
       "unit_label": "单位",
       "unit_placeholder": "例如，个, 公斤",
@@ -137,18 +136,7 @@
       "toast_save_error_title": "保存产品时出错",
       "toast_edit_success_title": "成功",
       "toast_edit_success_desc": "产品“{name}”已更新。",
-      "toast_update_error_title": "更新产品时出错",
-      "ai_dialog": {
-        "title": "生成AI描述",
-        "description": "提供其他详细信息以帮助AI生成更好的描述。",
-        "product_name": "产品名称",
-        "category": "类别",
-        "not_set": "尚未设置",
-        "details_label": "其他关键字/详细信息",
-        "details_placeholder": "例如，重型、防锈、特定材料或功能...",
-        "cancel": "取消",
-        "generate": "生成"
-      }
+      "toast_update_error_title": "更新产品时出错"
     },
     "details_dialog": {
       "description": "描述",
