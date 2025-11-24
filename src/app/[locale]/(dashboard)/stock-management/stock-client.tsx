@@ -47,7 +47,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { StockMovementsDataTable } from './stock-movements-data-table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import QrScanner from 'qr-scanner';
+import QrScanner from 'react-qr-scanner';
 import { useTranslations } from 'next-intl';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 
@@ -81,10 +81,7 @@ export function StockClient({
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isScanning, setIsScanning] = useState(false);
-  const [hasCameraPermission, setHasCameraPermission] = useState(true);
-  const videoRef = React.useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isCameraLoading, setIsCameraLoading] = useState(false);
 
 
   const incomingForm = useForm<z.infer<typeof incomingSchema>>({
@@ -209,13 +206,18 @@ export function StockClient({
     }
   };
 
-  const handleScanSuccess = (result: QrScanner.ScanResult | string) => {
-    const scannedText = typeof result === 'string' ? result : result.data;
-    
-    // Defensive check to ensure we have a valid, non-empty string.
+  const handleSafeScan = (result: { text: string } | null) => {
+    // This is a defensive wrapper. The onScan prop can be called with null.
+    // We only proceed if we have a valid result with a text property.
+    if (result && result.text) {
+      handleScanSuccess(result.text);
+    }
+    // If result is null or doesn't have text, we do nothing.
+  };
+
+  const handleScanSuccess = (scannedText: string) => {
     if (!scannedText || typeof scannedText !== 'string' || !scannedText.trim()) {
-        // Silently ignore empty or invalid scans to prevent errors.
-        return;
+        return; // Silently ignore empty or invalid scans
     }
     
     const scannedBatchId = scannedText.trim();
@@ -243,19 +245,15 @@ export function StockClient({
     let description = t('toast_scan_error_desc');
 
     if (error) {
-        // Standard DOMException names from getUserMedia
         if (error.name === 'NotAllowedError') {
             title = t('toast_camera_denied_title');
             description = t('toast_camera_denied_desc');
-            setHasCameraPermission(false);
         } else if (error.name === 'NotFoundError') {
             title = t('toast_camera_not_found_title');
             description = t('toast_camera_not_found_desc');
-            setHasCameraPermission(false);
         } else if (error.name === 'NotReadableError' || error.name === 'OverconstrainedError') {
             title = t('toast_camera_start_error_title');
             description = t('toast_camera_start_error_desc');
-            setHasCameraPermission(false);
         }
     }
     
@@ -264,86 +262,25 @@ export function StockClient({
       title: title,
       description: description,
     });
-    
-    setIsCameraLoading(false);
-    // Do not close the scanner on error, let the user decide.
-    // setIsScanning(false);
   };
-  
-  useEffect(() => {
-    if (!isScanning) return;
-
-    let qrScanner: QrScanner | null = null;
-    
-    const startScanner = async () => {
-        if (!videoRef.current) return;
-        setIsCameraLoading(true);
-        setHasCameraPermission(true);
-
-        try {
-            await QrScanner.hasCamera();
-            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-            videoRef.current.srcObject = stream;
-
-            qrScanner = new QrScanner(
-                videoRef.current,
-                handleScanSuccess,
-                {
-                    onDecodeError: (err) => {
-                        if (String(err).toLowerCase().includes('no qr code found')) return;
-                        handleScanError(err);
-                    },
-                    highlightScanRegion: true,
-                    highlightCodeOutline: true,
-                }
-            );
-
-            await qrScanner.start();
-            
-        } catch (err) {
-            handleScanError(err);
-        } finally {
-            setIsCameraLoading(false);
-        }
-    };
-    
-    startScanner();
-
-    return () => {
-        if (qrScanner) {
-            qrScanner.stop();
-            qrScanner.destroy();
-            const videoElem = videoRef.current;
-            if (videoElem && videoElem.srcObject) {
-              (videoElem.srcObject as MediaStream).getTracks().forEach(track => track.stop());
-              videoElem.srcObject = null;
-            }
-        }
-    };
-}, [isScanning]);
-
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    try {
-      const result = await QrScanner.scanImage(file, { returnDetailedScanResult: true });
-      handleScanSuccess(result);
-    } catch (error: any) {
-      console.error(error);
-      toast({
-        variant: 'destructive',
-        title: t('toast_upload_scan_error_title'),
-        description: t('toast_upload_scan_error_desc'),
-      });
-    }
+    // The react-qr-scanner does not export a method for scanning images directly.
+    // We will need to use a different library or a custom implementation for this.
+    // For now, we will notify the user.
+    toast({
+      title: "Image Scan Not Implemented",
+      description: "Scanning from an image file is not yet supported with this scanner.",
+    });
+
   };
 
   const handleUploadClick = () => {
     fileInputRef.current?.click();
   };
-
   
   return (
     <div className="space-y-6">
@@ -584,16 +521,18 @@ export function StockClient({
                 </DialogDescription>
             </DialogHeader>
             <div className="p-4 rounded-lg overflow-hidden relative aspect-square bg-muted flex items-center justify-center">
-                 <video ref={videoRef} className={cn("w-full h-full object-cover", { 'hidden': !hasCameraPermission || isCameraLoading })} autoPlay playsInline />
-                 {isCameraLoading && <Loader2 className="h-8 w-8 animate-spin text-primary" />}
-                 {!hasCameraPermission && (
-                    <Alert variant="destructive">
-                        <AlertTitle>{t('toast_camera_denied_title')}</AlertTitle>
-                        <AlertDescription>
-                            {t('toast_camera_denied_desc')}
-                        </AlertDescription>
-                    </Alert>
-                 )}
+                {isScanning && (
+                    <QrScanner
+                        onScan={handleSafeScan}
+                        onError={handleScanError}
+                        constraints={{
+                            video: {
+                                facingMode: 'environment'
+                            }
+                        }}
+                        style={{ width: '100%', height: '100%' }}
+                    />
+                )}
                  <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
             </div>
              <input
@@ -619,4 +558,3 @@ export function StockClient({
     </div>
   );
 }
-
