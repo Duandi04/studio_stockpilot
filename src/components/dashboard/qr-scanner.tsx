@@ -1,11 +1,11 @@
 
 'use client';
 
-import QrScanner from '@yudiel/react-qr-scanner';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import jsQR from 'jsqr';
 import { useTranslations } from 'next-intl';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { CameraOff } from 'lucide-react';
-import { useState } from 'react';
+import { CameraOff, Loader2 } from 'lucide-react';
 
 interface QrScannerComponentProps {
   onScanSuccess: (result: string) => void;
@@ -14,23 +14,84 @@ interface QrScannerComponentProps {
 
 export function QrScannerComponent({ onScanSuccess, onScanError }: QrScannerComponentProps) {
   const t = useTranslations("StockManagementPage.client");
-  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [hasPermission, setHasPermission] = useState<boolean | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const handleDecode = (result: string) => {
-    onScanSuccess(result);
-  };
-  
-  const handleError = (error: Error) => {
-    // Check for camera permission errors
-    if (error?.name === 'NotAllowedError' || error?.name === 'NotFoundError') {
-        setHasCameraPermission(false);
+  const tick = useCallback(() => {
+    if (videoRef.current && videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA) {
+      if (canvasRef.current) {
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext('2d');
+        
+        if(ctx) {
+            canvas.height = video.videoHeight;
+            canvas.width = video.videoWidth;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                inversionAttempts: 'dontInvert',
+            });
+
+            if (code) {
+                onScanSuccess(code.data);
+                return; // Stop scanning once a code is found
+            }
+        }
+      }
     }
-    onScanError(error);
-  };
+    requestAnimationFrame(tick);
+  }, [onScanSuccess]);
+
+  useEffect(() => {
+    const enableCamera = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+        setHasPermission(true);
+      } catch (err) {
+        setHasPermission(false);
+        onScanError(err as Error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    enableCamera();
+    
+    const videoElement = videoRef.current;
+    
+    // Start scanning when camera is ready
+    const handleCanPlay = () => {
+        requestAnimationFrame(tick);
+    }
+
+    videoElement?.addEventListener('canplay', handleCanPlay);
+
+    // Cleanup
+    return () => {
+      videoElement?.removeEventListener('canplay', handleCanPlay);
+      const stream = videoElement?.srcObject as MediaStream | null;
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+    };
+  }, [onScanError, tick]);
 
   return (
     <div className="p-4 rounded-lg overflow-hidden relative aspect-square bg-muted flex items-center justify-center">
-        {hasCameraPermission === false ? (
+       {isLoading && (
+            <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                <Loader2 className="h-8 w-8 animate-spin" />
+                <p>{t('starting_camera')}</p>
+            </div>
+        )}
+        
+        {hasPermission === false && (
              <Alert variant="destructive">
               <CameraOff className="h-4 w-4" />
               <AlertTitle>{t('toast_camera_denied_title')}</AlertTitle>
@@ -38,21 +99,17 @@ export function QrScannerComponent({ onScanSuccess, onScanError }: QrScannerComp
                 {t('toast_camera_denied_desc')}
               </AlertDescription>
             </Alert>
-        ) : (
-            <QrScanner
-                onDecode={handleDecode}
-                onError={handleError}
-                scanDelay={500}
-                constraints={{
-                    video: {
-                        facingMode: 'environment'
-                    }
-                }}
-                containerStyle={{ width: '100%', height: '100%', paddingTop: 0 }}
-                videoStyle={{ width: '100%', height: '100%', objectFit: 'cover' }}
-            />
         )}
-      <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
+
+        <video 
+            ref={videoRef} 
+            autoPlay 
+            playsInline 
+            muted
+            className={cn("w-full h-full object-cover", { 'hidden': isLoading || hasPermission === false })}
+        />
+        <canvas ref={canvasRef} className="hidden" />
+        <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
     </div>
   );
 }

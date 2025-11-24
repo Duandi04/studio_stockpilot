@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -37,7 +37,6 @@ import {
   ScanLine,
   CalendarIcon,
   X,
-  Upload,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -247,6 +246,7 @@ export function StockClient({
       title: title,
       description: description,
     });
+    setIsScanning(false);
   };
   
   return (
