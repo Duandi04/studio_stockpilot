@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useCallback } from 'react';
 import {
   Card,
   CardContent,
@@ -41,7 +41,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Product, StockMovement } from '@/lib/types';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { toPng } from 'recharts-to-png';
+
 
 const chartConfig = {
   forecast: {
@@ -57,6 +58,8 @@ export function ForecastingClient() {
   const [isPrinting, setIsPrinting] = useState(false);
   const [result, setResult] = useState<AnalyzeStockTrendsOutput | null>(null);
   const [chartData, setChartData] = useState<any[]>([]);
+
+  const chartRef = useRef<any>(null);
 
   const firestore = useFirestore();
   const productsQuery = useMemoFirebase(
@@ -111,115 +114,87 @@ export function ForecastingClient() {
     }
   };
 
-  const handlePrint = () => {
-    if (!result) return;
+  const handlePrint = useCallback(async () => {
+    if (!result || !chartRef.current) return;
     setIsPrinting(true);
 
-    const chartComponent = (
-        <div style={{ width: '100%', height: '300px' }}>
-            <ResponsiveContainer width="100%" height="100%">
-                 <AreaChart data={chartData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="day" />
-                    <YAxis />
-                    <defs>
-                        <linearGradient id="fillForecastPrint" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8} />
-                            <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0.1} />
-                        </linearGradient>
-                    </defs>
-                    <Area
-                        type="monotone"
-                        dataKey="forecast"
-                        stroke="hsl(var(--primary))"
-                        fillOpacity={1}
-                        fill="url(#fillForecastPrint)"
-                        strokeWidth={2}
-                    />
-                </AreaChart>
-            </ResponsiveContainer>
-        </div>
-    );
-    
-    const chartHtml = renderToStaticMarkup(chartComponent);
-    const productName = products?.find((p) => p.id === productId)?.name || 'Selected Product';
-    
-    const stylesheetUrl = Array.from(document.styleSheets).find(
-        s => s.href && s.href.includes('main-')
-    )?.href || '';
+    try {
+      const chartPngDataUri = await toPng(chartRef.current, {
+        backgroundColor: 'white',
+      });
+      const productName =
+        products?.find((p) => p.id === productId)?.name || 'Selected Product';
 
-    const printContent = `
-      <html>
-        <head>
-          <title>Print Forecast - ${productName}</title>
-          ${stylesheetUrl ? `<link rel="stylesheet" href="${stylesheetUrl}">` : ''}
-          <style>
-            @media print {
-                body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            }
-            body { font-family: sans-serif; padding: 20px; background-color: white; color: black; }
-            h1, h2, h3 { margin-bottom: 0.5em; }
-            hr { margin: 20px 0; border: 0; border-top: 1px solid #ccc; }
-            p { line-height: 1.6; }
-            .recharts-surface { overflow: visible; }
-            .print-card { border: 1px solid #e2e8f0; border-radius: 0.5rem; padding: 1.5rem; margin-bottom: 1.5rem; }
-            .print-card-title { font-size: 1.25rem; font-weight: 600; }
-            pre { white-space: pre-wrap; font-family: monospace; background-color: #f1f5f9; padding: 1rem; border-radius: 0.5rem; }
-          </style>
-        </head>
-        <body>
-          <h1>AI Forecasting Result</h1>
-          <h2>Product: ${productName}</h2>
-          <hr />
-          <div class="print-card">
-            <h3 class="print-card-title">Forecast Visualization</h3>
-            <div id="chart-container">${chartHtml}</div>
-          </div>
-          <div class="print-card">
-            <h3 class="print-card-title">AI Analysis</h3>
-            <p>${result.analysis}</p>
-          </div>
-           <div class="print-card">
-            <h3 class="print-card-title">Forecast Details</h3>
-            <pre>${result.forecast}</pre>
-          </div>
-          <div class="print-card">
-            <h3 class="print-card-title">Recommendations</h3>
-            <p>${result.recommendations}</p>
-          </div>
-        </body>
-      </html>
-    `;
+      const printWindow = window.open('', '', 'height=800,width=800');
+      if (printWindow) {
+        printWindow.document.write(`
+          <html>
+            <head>
+              <title>Print Forecast - ${productName}</title>
+              <style>
+                body { font-family: sans-serif; padding: 20px; background-color: white; color: black; }
+                h1, h2, h3 { margin-bottom: 0.5em; }
+                hr { margin: 20px 0; border: 0; border-top: 1px solid #ccc; }
+                p { line-height: 1.6; }
+                img { max-width: 100%; height: auto; }
+                .print-card { border: 1px solid #e2e8f0; border-radius: 0.5rem; padding: 1.5rem; margin-bottom: 1.5rem; }
+                .print-card-title { font-size: 1.25rem; font-weight: 600; }
+                pre { white-space: pre-wrap; font-family: monospace; background-color: #f1f5f9; padding: 1rem; border-radius: 0.5rem; }
+              </style>
+            </head>
+            <body>
+              <h1>AI Forecasting Result</h1>
+              <h2>Product: ${productName}</h2>
+              <hr />
+              <div class="print-card">
+                <h3 class="print-card-title">Forecast Visualization</h3>
+                <img id="chart-image" src="${chartPngDataUri}" />
+              </div>
+              <div class="print-card">
+                <h3 class="print-card-title">AI Analysis</h3>
+                <p>${result.analysis}</p>
+              </div>
+              <div class="print-card">
+                <h3 class="print-card-title">Forecast Details</h3>
+                <pre>${result.forecast}</pre>
+              </div>
+              <div class="print-card">
+                <h3 class="print-card-title">Recommendations</h3>
+                <p>${result.recommendations}</p>
+              </div>
+            </body>
+          </html>
+        `);
+        printWindow.document.close();
 
-    const printWindow = window.open('', '', 'height=800,width=800');
-    if (printWindow) {
-      printWindow.document.write(printContent);
-      printWindow.document.close();
-
-      const checkRendered = setInterval(() => {
-        const chartContainer = printWindow.document.getElementById('chart-container');
-        // Check if the container has rendered with some content
-        if (chartContainer && chartContainer.offsetHeight > 0) {
-            clearInterval(checkRendered);
-            printWindow.focus();
-            printWindow.print();
-            printWindow.close();
-            setIsPrinting(false);
+        const chartImage = printWindow.document.getElementById('chart-image') as HTMLImageElement;
+        
+        if (chartImage) {
+            chartImage.onload = () => {
+                printWindow.focus();
+                printWindow.print();
+                printWindow.close();
+                setIsPrinting(false);
+            };
+            // Set a timeout in case onload doesn't fire
+            setTimeout(() => {
+                if (isPrinting) {
+                    setIsPrinting(false);
+                }
+            }, 5000);
+        } else {
+             setIsPrinting(false);
         }
-      }, 100);
 
-      // Timeout to prevent infinite loop
-      setTimeout(() => {
-          clearInterval(checkRendered);
-          if (isPrinting) {
-              setIsPrinting(false);
-          }
-      }, 10000); // 10 second timeout
-
-    } else {
+      } else {
         setIsPrinting(false);
+      }
+    } catch (error) {
+      console.error("Failed to generate chart for printing:", error);
+      setIsPrinting(false);
     }
-  };
+  }, [result, productId, products, isPrinting]);
+
   
   const isDataLoading = productsLoading || movementsLoading;
 
@@ -330,7 +305,7 @@ export function ForecastingClient() {
                     config={chartConfig}
                     className="h-[300px] w-full"
                     >
-                    <AreaChart data={chartData} accessibilityLayer>
+                    <AreaChart data={chartData} accessibilityLayer ref={chartRef}>
                         <CartesianGrid vertical={false} />
                         <XAxis
                         dataKey="day"
