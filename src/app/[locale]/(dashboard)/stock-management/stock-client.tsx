@@ -38,7 +38,6 @@ import {
   CalendarIcon,
   X,
   Upload,
-  VideoOff,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -49,7 +48,7 @@ import { format } from 'date-fns';
 import { StockMovementsDataTable } from './stock-movements-data-table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import QrScanner from 'qr-scanner';
-import { Html5QrcodeScanner, Html5Qrcode } from 'html5-qrcode';
+import { Html5Qrcode } from 'html5-qrcode';
 import { useTranslations } from 'next-intl';
 
 const QR_SCANNER_ID = "qr-code-reader";
@@ -104,7 +103,7 @@ export function StockClient({
   const selectedBatchForOutgoing = batches.find(b => b.id === watchedOutgoingBatchId);
 
 
-  const onIncomingSubmit = async (data: z.infer<typeof incomingSchema>) => {
+  const onIncomingSubmit = async (data: z.infer<typeof incomingSchema>>) => {
     const user = auth.currentUser;
     if (!firestore || !user) {
       toast({
@@ -154,7 +153,7 @@ export function StockClient({
     }
   };
 
-  const onOutgoingSubmit = async (data: z.infer<typeof outgoingSchema>) => {
+  const onOutgoingSubmit = async (data: z.infer<typeof outgoingSchema>>) => {
     const user = auth.currentUser;
     if (!firestore || !user ) {
       toast({
@@ -209,6 +208,8 @@ export function StockClient({
   };
 
   const handleScanSuccess = useCallback((scannedText: string) => {
+    if (!scannedText) return;
+
     const scannedBatchId = scannedText.trim();
     const isValidBatch = batches.some(b => b.id === scannedBatchId && b.remainingQuantity > 0);
 
@@ -231,31 +232,37 @@ export function StockClient({
   useEffect(() => {
     let scanner: Html5Qrcode | null = null;
     if (isScanning) {
-        scanner = new Html5Qrcode(QR_SCANNER_ID);
+        scanner = new Html5Qrcode(QR_SCANNER_ID, {
+          // verbose: true, // Uncomment for detailed logging
+        });
         const startScanner = async () => {
             try {
                 await scanner.start(
                     { facingMode: "environment" },
                     { 
                         fps: 10, 
-                        qrbox: { width: 250, height: 250 }
+                        qrbox: (viewfinderWidth, viewfinderHeight) => {
+                            const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+                            const qrboxSize = Math.floor(minEdge * 0.7);
+                            return { width: qrboxSize, height: qrboxSize };
+                        }
                     },
                     (decodedText, _) => {
-                        // success
                         handleScanSuccess(decodedText);
-                        // No need to stop manually, it will be stopped in cleanup
                     },
                     (errorMessage) => {
-                        // parse error, ignore.
+                        // ignore parse errors
                     }
                 );
             } catch (err: any) {
+                 const errorMessage = typeof err === 'string' ? err : err.message;
                  toast({
                     variant: 'destructive',
                     title: t('toast_camera_start_error_title'),
-                    description: t('toast_camera_start_error_desc')
+                    description: errorMessage || t('toast_camera_start_error_desc')
                 });
                 console.error("Could not start scanner", err);
+                setIsScanning(false); // Close dialog on camera error
             }
         };
         startScanner();
@@ -264,7 +271,9 @@ export function StockClient({
     return () => {
         if (scanner && scanner.isScanning) {
             scanner.stop().catch(err => {
-                console.error("Failed to stop scanner", err);
+                // This can fail if the scanner is already stopped or in a bad state.
+                // It's generally safe to ignore these errors during cleanup.
+                console.warn("Failed to stop scanner cleanly. This may be expected.", err);
             });
         }
     }
@@ -557,3 +566,5 @@ export function StockClient({
     </div>
   );
 }
+
+    
