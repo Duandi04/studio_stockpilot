@@ -47,7 +47,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { StockMovementsDataTable } from './stock-movements-data-table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Html5Qrcode, Html5QrcodeError, Html5QrcodeResult } from 'html5-qrcode';
+import { Html5Qrcode } from 'html5-qrcode';
 import { useTranslations } from 'next-intl';
 
 const QR_SCANNER_ID = "qr-code-reader";
@@ -227,62 +227,57 @@ export function StockClient({
   }, [batches, outgoingForm, t]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !isScanning) {
+        return;
+    }
 
-    if (isScanning) {
-      const qrCodeRegion = document.getElementById(QR_SCANNER_ID);
-      if (!qrCodeRegion) return;
+    const qrCodeRegion = document.getElementById(QR_SCANNER_ID);
+    if (!qrCodeRegion) {
+        // Element not ready, maybe retry or log an error
+        return;
+    }
 
-      const html5QrCode = new Html5Qrcode(QR_SCANNER_ID, false);
-      html5QrCodeRef.current = html5QrCode;
+    // Ensure we don't create multiple instances
+    if (html5QrCodeRef.current) {
+        return;
+    }
+    
+    const html5QrCode = new Html5Qrcode(QR_SCANNER_ID, false);
+    html5QrCodeRef.current = html5QrCode;
 
-      const qrboxFunction = (viewfinderWidth: number, viewfinderHeight: number) => {
-        const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-        const qrboxSize = Math.floor(minEdge * 0.7);
-        return { width: qrboxSize, height: qrboxSize };
-      };
-      
-      const config = { fps: 10, qrbox: qrboxFunction, experimentalFeatures: { useBarCodeDetectorIfSupported: true } };
+    const qrboxFunction = (viewfinderWidth: number, viewfinderHeight: number) => {
+      const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+      const qrboxSize = Math.floor(minEdge * 0.7);
+      return { width: qrboxSize, height: qrboxSize };
+    };
+    
+    const config = { fps: 10, qrbox: qrboxFunction, experimentalFeatures: { useBarCodeDetectorIfSupported: true } };
 
-      const onScanSuccess = (decodedText: string, result: Html5QrcodeResult) => {
-        handleScanSuccess(decodedText);
-      };
-  
-      const onScanError = (errorMessage: string, error: Html5QrcodeError) => {
-        // This callback is called frequently, so we don't log every error.
-      };
-
-      html5QrCode.start(
-        { facingMode: "environment" },
-        config,
-        onScanSuccess,
-        onScanError
-      ).catch((err) => {
-        const errorMessage = (err instanceof Error) ? err.message : String(err);
+    html5QrCode.start(
+      { facingMode: "environment" },
+      config,
+      handleScanSuccess,
+      (errorMessage) => { /* ignore errors */ }
+    ).catch((err) => {
+        const errorMessage = err instanceof Error ? err.message : String(err);
         toast({
             variant: 'destructive',
             title: t('toast_camera_start_error_title'),
             description: errorMessage || t('toast_camera_start_error_desc')
         });
-        setIsScanning(false);
-      });
+        setIsScanning(false); // Stop trying if camera fails to start
+    });
 
-    } else {
-      if (html5QrCodeRef.current?.isScanning) {
-        html5QrCodeRef.current.stop()
-          .catch(err => {
-            console.warn("QR Scanner stop failed on cleanup.", err);
-          });
-      }
-    }
-    
     return () => {
-      if (html5QrCodeRef.current?.isScanning) {
-        html5QrCodeRef.current.stop()
-          .catch(err => {
-            console.warn("QR Scanner stop failed on unmount.", err);
-          });
-      }
+        if (html5QrCodeRef.current?.isScanning) {
+            html5QrCodeRef.current.stop()
+                .then(() => {
+                    html5QrCodeRef.current = null;
+                })
+                .catch(err => {
+                    console.warn("QR Scanner stop failed on cleanup.", err);
+                });
+        }
     };
   }, [isScanning, handleScanSuccess, t]);
 
@@ -291,20 +286,11 @@ export function StockClient({
     const file = event.target.files?.[0];
     if (!file) return;
 
-    // Use a temporary element for file scanning as the primary element might not be in the DOM
-    const fileScannerElementId = "file-scanner-region";
-    let fileScannerElement = document.getElementById(fileScannerElementId);
-    if (!fileScannerElement) {
-        fileScannerElement = document.createElement('div');
-        fileScannerElement.id = fileScannerElementId;
-        fileScannerElement.style.display = 'none';
-        document.body.appendChild(fileScannerElement);
-    }
-    
-    const fileQrCode = new Html5Qrcode(fileScannerElementId);
+    // We still need a scanner instance to scan a file
+    const fileScanner = new Html5Qrcode(QR_SCANNER_ID, false);
 
     try {
-        const decodedText = await fileQrCode.scanFile(file, false);
+        const decodedText = await fileScanner.scanFile(file, false);
         handleScanSuccess(decodedText);
     } catch (error) {
         console.error("Failed to scan image:", error);
@@ -316,9 +302,6 @@ export function StockClient({
     } finally {
         if(fileInputRef.current) {
             fileInputRef.current.value = '';
-        }
-        if (fileScannerElement) {
-            fileScannerElement.remove();
         }
     }
   };
@@ -590,3 +573,5 @@ export function StockClient({
     </div>
   );
 }
+
+    
