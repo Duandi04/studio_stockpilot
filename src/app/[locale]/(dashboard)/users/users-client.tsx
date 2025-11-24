@@ -280,7 +280,7 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>{t('role_label')}</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
+                  <Select onValueChange={field.onChange} value={field.value} disabled={currentUser?.role === 'Admin' && user?.role === 'Owner'}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder={t('role_placeholder')} />
@@ -436,6 +436,10 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
         id: 'actions',
         cell: ({ row }) => {
             const user = row.original;
+            const isTargetOwner = user.role === 'Owner';
+            const isAdmin = currentUser.role === 'Admin';
+            const disableActions = user.id === currentUser.id || (isAdmin && isTargetOwner);
+
             return (
                 <div className="text-right">
                     <DropdownMenu>
@@ -444,7 +448,7 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
                           aria-haspopup="true"
                           size="icon"
                           variant="ghost"
-                          disabled={user.id === currentUser.id}
+                          disabled={disableActions}
                         >
                           <MoreHorizontal className="h-4 w-4" />
                           <span className="sr-only">{t('toggle_menu')}</span>
@@ -477,7 +481,7 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
             )
         }
     }
-  ], [currentUser.id, t]);
+  ], [currentUser, t]);
 
   const table = useReactTable({
     data: users,
