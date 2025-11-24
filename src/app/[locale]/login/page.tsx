@@ -15,7 +15,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Warehouse, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
+import { Warehouse, Eye, EyeOff, Loader2, AlertCircle, Moon, Sun } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   signInWithEmailAndPassword,
@@ -24,6 +24,8 @@ import {
 import type { FirebaseError } from 'firebase/app';
 import {useTranslations} from 'next-intl';
 import { useRouter } from '@/navigation';
+import { useTheme } from "next-themes";
+import { LanguageSwitcher } from '@/components/dashboard/language-switcher';
 
 export default function LoginPage() {
   const t = useTranslations('LoginPage');
@@ -36,6 +38,7 @@ export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
+  const { setTheme, theme } = useTheme();
 
   // Redirect if user is already logged in
   useEffect(() => {
@@ -121,7 +124,20 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex flex-col items-center justify-center min-h-screen bg-background p-4 gap-8">
+    <main className="relative flex flex-col items-center justify-center min-h-screen bg-background p-4 gap-8">
+       <div className="absolute top-4 right-4 flex items-center gap-2">
+         <LanguageSwitcher />
+         <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+            >
+            <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+            <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+            <span className="sr-only">Toggle theme</span>
+        </Button>
+      </div>
+
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <div className="flex justify-center items-center mb-4">
