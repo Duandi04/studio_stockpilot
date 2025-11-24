@@ -41,7 +41,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Product, StockMovement } from '@/lib/types';
-import { toPng } from 'recharts-to-png';
+import { useGenerateImage } from 'recharts-to-png';
 
 
 const chartConfig = {
@@ -58,7 +58,8 @@ export function ForecastingClient() {
   const [isPrinting, setIsPrinting] = useState(false);
   const [result, setResult] = useState<AnalyzeStockTrendsOutput | null>(null);
   const [chartData, setChartData] = useState<any[]>([]);
-
+  
+  const [getChartImage, { isLoading: isChartImageLoading, error: chartImageError }] = useGenerateImage();
   const chartRef = useRef<any>(null);
 
   const firestore = useFirestore();
@@ -115,13 +116,14 @@ export function ForecastingClient() {
   };
 
   const handlePrint = useCallback(async () => {
-    if (!result || !chartRef.current) return;
+    if (!result || !getChartImage) return;
     setIsPrinting(true);
 
     try {
-      const chartPngDataUri = await toPng(chartRef.current, {
+      const chartPngDataUri = await getChartImage({
         backgroundColor: 'white',
       });
+
       const productName =
         products?.find((p) => p.id === productId)?.name || 'Selected Product';
 
@@ -170,17 +172,21 @@ export function ForecastingClient() {
         const chartImage = printWindow.document.getElementById('chart-image') as HTMLImageElement;
         
         if (chartImage) {
-            chartImage.onload = () => {
-                printWindow.focus();
-                printWindow.print();
-                printWindow.close();
-                setIsPrinting(false);
-            };
-            // Set a timeout in case onload doesn't fire
-            setTimeout(() => {
-                if (isPrinting) {
+            const checkImageReady = setInterval(() => {
+                if (chartImage.complete && chartImage.naturalHeight !== 0) {
+                    clearInterval(checkImageReady);
+                    printWindow.focus();
+                    printWindow.print();
+                    printWindow.close();
                     setIsPrinting(false);
                 }
+            }, 100);
+
+            setTimeout(() => {
+              clearInterval(checkImageReady);
+              if (isPrinting) {
+                setIsPrinting(false);
+              }
             }, 5000);
         } else {
              setIsPrinting(false);
@@ -193,7 +199,7 @@ export function ForecastingClient() {
       console.error("Failed to generate chart for printing:", error);
       setIsPrinting(false);
     }
-  }, [result, productId, products, isPrinting]);
+  }, [result, productId, products, isPrinting, getChartImage]);
 
   
   const isDataLoading = productsLoading || movementsLoading;
