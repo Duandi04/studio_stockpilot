@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
@@ -47,8 +46,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { StockMovementsDataTable } from './stock-movements-data-table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import QrScanner from 'qr-scanner';
-import { Html5Qrcode } from 'html5-qrcode';
+import { Html5Qrcode, Html5QrcodeError, Html5QrcodeResult } from 'html5-qrcode';
 import { useTranslations } from 'next-intl';
 
 const QR_SCANNER_ID = "qr-code-reader";
@@ -83,7 +81,8 @@ export function StockClient({
   const { toast } = useToast();
   const [isScanning, setIsScanning] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
+  
+  const html5QrCodeRef = useRef<Html5Qrcode | null>(null);
 
   const incomingForm = useForm<z.infer<typeof incomingSchema>>({
     resolver: zodResolver(incomingSchema),
@@ -102,7 +101,6 @@ export function StockClient({
 
   const selectedBatchForOutgoing = batches.find(b => b.id === watchedOutgoingBatchId);
 
-
   const onIncomingSubmit = async (data: z.infer<typeof incomingSchema>>) => {
     const user = auth.currentUser;
     if (!firestore || !user) {
@@ -119,7 +117,6 @@ export function StockClient({
     try {
       const batch = writeBatch(firestore);
       
-      const productDocRef = doc(firestore, 'products', data.productId);
       const stockMovementsRef = collection(firestore, 'stock_movements');
       const incomingStockRef = doc(stockMovementsRef);
       const batchId = incomingStockRef.id;
@@ -178,7 +175,6 @@ export function StockClient({
 
     try {
       const b = writeBatch(firestore);
-      const productDocRef = doc(firestore, 'products', batchToUpdate.productId);
       
       const outgoingStockRef = doc(collection(firestore, 'stock_movements'));
       b.set(outgoingStockRef, {
@@ -207,15 +203,15 @@ export function StockClient({
     }
   };
 
-  const handleScanSuccess = useCallback((scannedText: string) => {
-    if (!scannedText) return;
-
-    const scannedBatchId = scannedText.trim();
+  const handleScanSuccess = useCallback((decodedText: string) => {
+    if (!decodedText) return;
+  
+    const scannedBatchId = decodedText.trim();
     const isValidBatch = batches.some(b => b.id === scannedBatchId && b.remainingQuantity > 0);
-
+  
     if (isValidBatch) {
       outgoingForm.setValue('batchId', scannedBatchId);
-      setIsScanning(false); // Close dialog on success
+      setIsScanning(false);
       toast({
         title: t('toast_scan_success_title'),
         description: t('toast_scan_success_desc', { batchId: scannedBatchId.substring(0, 8) }),
@@ -230,53 +226,63 @@ export function StockClient({
   }, [batches, outgoingForm, t]);
 
   useEffect(() => {
-    let scanner: Html5Qrcode | null = null;
-    if (isScanning) {
-        scanner = new Html5Qrcode(QR_SCANNER_ID, {
-          // verbose: true, // Uncomment for detailed logging
-        });
-        const startScanner = async () => {
-            try {
-                await scanner.start(
-                    { facingMode: "environment" },
-                    { 
-                        fps: 10, 
-                        qrbox: (viewfinderWidth, viewfinderHeight) => {
-                            const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-                            const qrboxSize = Math.floor(minEdge * 0.7);
-                            return { width: qrboxSize, height: qrboxSize };
-                        }
-                    },
-                    (decodedText, _) => {
-                        handleScanSuccess(decodedText);
-                    },
-                    (errorMessage) => {
-                        // ignore parse errors
-                    }
-                );
-            } catch (err: any) {
-                 const errorMessage = typeof err === 'string' ? err : err.message;
-                 toast({
-                    variant: 'destructive',
-                    title: t('toast_camera_start_error_title'),
-                    description: errorMessage || t('toast_camera_start_error_desc')
-                });
-                console.error("Could not start scanner", err);
-                setIsScanning(false); // Close dialog on camera error
-            }
-        };
-        startScanner();
-    }
+    if (typeof window === 'undefined') return;
 
-    return () => {
-        if (scanner && scanner.isScanning) {
-            scanner.stop().catch(err => {
-                // This can fail if the scanner is already stopped or in a bad state.
-                // It's generally safe to ignore these errors during cleanup.
-                console.warn("Failed to stop scanner cleanly. This may be expected.", err);
-            });
-        }
+    if (isScanning) {
+      const qrCodeRegion = document.getElementById(QR_SCANNER_ID);
+      if (!qrCodeRegion) return;
+
+      const html5QrCode = new Html5Qrcode(QR_SCANNER_ID, false);
+      html5QrCodeRef.current = html5QrCode;
+
+      const qrboxFunction = (viewfinderWidth: number, viewfinderHeight: number) => {
+        const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+        const qrboxSize = Math.floor(minEdge * 0.7);
+        return { width: qrboxSize, height: qrboxSize };
+      };
+      
+      const config = { fps: 10, qrbox: qrboxFunction, experimentalFeatures: { useBarCodeDetectorIfSupported: true } };
+
+      const onScanSuccess = (decodedText: string, result: Html5QrcodeResult) => {
+        handleScanSuccess(decodedText);
+      };
+  
+      const onScanError = (errorMessage: string, error: Html5QrcodeError) => {
+        // This callback is called frequently, so we don't log every error.
+      };
+
+      html5QrCode.start(
+        { facingMode: "environment" },
+        config,
+        onScanSuccess,
+        onScanError
+      ).catch((err) => {
+        const errorMessage = (err instanceof Error) ? err.message : String(err);
+        toast({
+            variant: 'destructive',
+            title: t('toast_camera_start_error_title'),
+            description: errorMessage || t('toast_camera_start_error_desc')
+        });
+        setIsScanning(false);
+      });
+
+    } else {
+      if (html5QrCodeRef.current?.isScanning) {
+        html5QrCodeRef.current.stop()
+          .catch(err => {
+            console.warn("QR Scanner stop failed on cleanup.", err);
+          });
+      }
     }
+    
+    return () => {
+      if (html5QrCodeRef.current?.isScanning) {
+        html5QrCodeRef.current.stop()
+          .catch(err => {
+            console.warn("QR Scanner stop failed on unmount.", err);
+          });
+      }
+    };
   }, [isScanning, handleScanSuccess, t]);
 
 
@@ -284,9 +290,13 @@ export function StockClient({
     const file = event.target.files?.[0];
     if (!file) return;
 
+    if (!html5QrCodeRef.current) {
+        html5QrCodeRef.current = new Html5Qrcode(QR_SCANNER_ID, false);
+    }
+    
     try {
-        const result = await QrScanner.scanImage(file, { returnDetailedScanResult: true });
-        handleScanSuccess(result.data);
+        const decodedText = await html5QrCodeRef.current.scanFile(file, false);
+        handleScanSuccess(decodedText);
     } catch (error) {
         console.error("Failed to scan image:", error);
         toast({
@@ -294,9 +304,12 @@ export function StockClient({
             title: t('toast_upload_scan_error_title'),
             description: t('toast_upload_scan_error_desc'),
         });
+    } finally {
+        if(fileInputRef.current) {
+            fileInputRef.current.value = '';
+        }
     }
   };
-
 
   const handleUploadClick = () => {
     fileInputRef.current?.click();
@@ -479,11 +492,10 @@ export function StockClient({
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {batches.map((b) => {
+                            {batches.filter(b => b.remainingQuantity > 0).map((b) => {
                               const product = products.find(
                                 (p) => p.id === b.productId
                               );
-                              if (b.remainingQuantity <= 0) return null;
                               return (
                                 <SelectItem key={b.id} value={b.id}>
                                   {product?.name} - {t('batch_item_id', { id: b.id.substring(0, 8) })}
