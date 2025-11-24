@@ -92,10 +92,14 @@ function StockMovementDetailsDialog({
         );
         printWindow.document.write(qrCodeElement.innerHTML);
         printWindow.document.write('</body></html>');
-        printWindow.document.close();
-        printWindow.focus();
-        printWindow.print();
-        printWindow.close();
+        
+        // Wait for content to be written before printing
+        setTimeout(() => {
+            printWindow.document.close();
+            printWindow.focus();
+            printWindow.print();
+            printWindow.close();
+        }, 250); // 250ms delay
       }
     }
   };
@@ -465,4 +469,3 @@ export function StockMovementsDataTable({
     </Card>
   );
 }
-

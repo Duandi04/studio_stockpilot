@@ -186,12 +186,13 @@ export function ForecastingClient() {
     if (printWindow) {
       printWindow.document.write(printContent);
       
+      // Wait for content to render before printing
       setTimeout(() => {
         printWindow.document.close();
         printWindow.focus();
         printWindow.print();
         printWindow.close();
-      }, 500);
+      }, 500); // 500ms delay to ensure rendering
     }
   };
   
