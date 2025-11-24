@@ -12,7 +12,8 @@ import {
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore';
-import { useAuth, useFirestore } from '@/firebase';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { useAuth, useFirestore, useStorage } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -64,6 +65,7 @@ export function ProductForm({
   const [imageFile, setImageFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const firestore = useFirestore();
+  const storage = useStorage();
   const auth = useAuth();
   const { toast } = useToast();
 
@@ -104,6 +106,13 @@ export function ProductForm({
     }
   };
 
+  const uploadImage = async (productId: string, file: File): Promise<string> => {
+    const storageRef = ref(storage, `products/${productId}/${file.name}`);
+    await uploadBytes(storageRef, file);
+    const downloadURL = await getDownloadURL(storageRef);
+    return downloadURL;
+  }
+
   const onSubmit = async (data: ProductFormData) => {
     if (!firestore || !auth?.currentUser) {
       toast({
@@ -115,13 +124,27 @@ export function ProductForm({
     }
     setIsSubmitting(true);
     
-    // In a real app, you'd upload the imageFile to Firebase Storage here
-    // and get a downloadURL. For this demo, we'll use the preview URL
-    // or a placeholder if no new image is uploaded.
-    const imageUrl = imagePreview || `https://picsum.photos/seed/${product?.id || doc(collection(firestore, 'products')).id}/400/400`;
+    let imageUrl = product?.imageUrl || `https://picsum.photos/seed/${product?.id || 'new'}/400/400`;
+    
+    const productId = product?.id || doc(collection(firestore, 'products')).id;
+
+    if (imageFile) {
+        try {
+            imageUrl = await uploadImage(productId, imageFile);
+        } catch (error: any) {
+             toast({
+                variant: 'destructive',
+                title: 'Image Upload Failed',
+                description: error.message,
+            });
+            setIsSubmitting(false);
+            return;
+        }
+    }
+
 
     if (mode === 'add') {
-      await handleAddProduct(data, imageUrl);
+      await handleAddProduct(data, imageUrl, productId);
     } else {
       await handleEditProduct(data, imageUrl);
     }
@@ -129,13 +152,10 @@ export function ProductForm({
     setIsSubmitting(false);
   };
 
-  const handleAddProduct = async (data: ProductFormData, imageUrl: string) => {
+  const handleAddProduct = async (data: ProductFormData, imageUrl: string, productId: string) => {
      try {
       const b = writeBatch(firestore);
-      const productsRef = collection(firestore, 'products');
-      
-      const productRef = doc(productsRef);
-      const productId = productRef.id;
+      const productRef = doc(firestore, 'products', productId);
       
       b.set(productRef, {
         id: productId,
@@ -273,16 +293,7 @@ export function ProductForm({
               )}
             />
             
-            <div className="grid grid-cols-3 gap-4">
-               {mode === 'edit' && (
-                 <FormItem>
-                    <FormLabel>Current Stock</FormLabel>
-                    <FormControl>
-                      <Input type="number" value={product?.stockLevel} readOnly />
-                    </FormControl>
-                    <p className="text-xs text-muted-foreground pt-1">Stock is managed via movements.</p>
-                  </FormItem>
-              )}
+            <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
                 name="safetyStock"

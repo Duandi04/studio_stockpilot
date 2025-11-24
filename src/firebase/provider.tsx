@@ -1,9 +1,11 @@
+
 'use client';
 
 import React, { createContext, useContext, ReactNode, useMemo, useState, useEffect, type DependencyList } from 'react';
 import { FirebaseApp } from 'firebase/app';
 import { Firestore } from 'firebase/firestore';
 import { Auth, User, onAuthStateChanged } from 'firebase/auth';
+import { FirebaseStorage } from 'firebase/storage';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 import { initializeFirebase } from '@/firebase';
 
@@ -12,6 +14,7 @@ export interface FirebaseContextState {
   firebaseApp: FirebaseApp | null;
   firestore: Firestore | null;
   auth: Auth | null;
+  storage: FirebaseStorage | null;
   user: User | null;
   isUserLoading: boolean;
   userError: Error | null;
@@ -28,6 +31,7 @@ interface FirebaseServices {
   firebaseApp: FirebaseApp;
   auth: Auth;
   firestore: Firestore;
+  storage: FirebaseStorage;
 }
 
 /**
@@ -82,6 +86,7 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({ children }) 
     firebaseApp: services?.firebaseApp ?? null,
     firestore: services?.firestore ?? null,
     auth: services?.auth ?? null,
+    storage: services?.storage ?? null,
     user: userAuthState.user,
     isUserLoading: userAuthState.isUserLoading || !services, // Also loading if services are not ready.
     userError: userAuthState.userError,
@@ -127,6 +132,14 @@ export const useFirestore = (): Firestore => {
   }
   return firestore;
 };
+
+export const useStorage = (): FirebaseStorage => {
+    const { storage } = useFirebaseContext();
+    if (!storage) {
+        throw new Error('useStorage must be used within a FirebaseProvider and after services are initialized.');
+    }
+    return storage;
+}
 
 export const useFirebaseApp = (): FirebaseApp => {
   const { firebaseApp } = useFirebaseContext();
