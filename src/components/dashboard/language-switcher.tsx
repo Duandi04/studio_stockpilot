@@ -42,7 +42,21 @@ export function LanguageSwitcher() {
         >
           Bahasa Indonesia
         </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => switchLocale('ja')}
+          disabled={locale === 'ja'}
+        >
+          日本語
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => switchLocale('zh-CN')}
+          disabled={locale === 'zh-CN'}
+        >
+          简体中文
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
+
+    

@@ -2,7 +2,7 @@ import {getRequestConfig} from 'next-intl/server';
 import {notFound} from 'next/navigation';
 
 // Can be imported from a shared config
-const locales = ['en', 'id'];
+const locales = ['en', 'id', 'ja', 'zh-CN'];
  
 export default getRequestConfig(async ({locale}) => {
   // Validate that the incoming `locale` parameter is valid
@@ -13,3 +13,5 @@ export default getRequestConfig(async ({locale}) => {
     locale, // Return the locale
   };
 });
+
+    
