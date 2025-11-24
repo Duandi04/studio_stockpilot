@@ -21,16 +21,16 @@ export default function UsersPage() {
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
   
-  const isCurrentUserAdmin = currentUser?.role === 'Admin';
+  const canViewPage = currentUser?.role === 'Admin' || currentUser?.role === 'Owner';
 
   const allUsersQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? collection(firestore, 'users') : null),
-    [firestore, isCurrentUserAdmin]
+    () => (firestore && canViewPage ? collection(firestore, 'users') : null),
+    [firestore, canViewPage]
   );
   const { data: allUsers, isLoading: areAllUsersLoading } =
     useCollection<User>(allUsersQuery);
 
-  if (!currentUser || (isCurrentUserAdmin && areAllUsersLoading)) {
+  if (!currentUser || (canViewPage && areAllUsersLoading)) {
      return (
         <>
             <PageHeader
@@ -43,7 +43,7 @@ export default function UsersPage() {
   }
 
 
-  if (!isCurrentUserAdmin) {
+  if (!canViewPage) {
     return (
       <>
         <PageHeader

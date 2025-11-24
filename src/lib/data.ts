@@ -12,16 +12,16 @@ export const users: Omit<User, 'id'>[] = [
     role: "Admin",
   },
   {
-    firstName: "Manager",
-    lastName: "Mike",
-    email: "manager@stockpilot.com",
-    role: "Stock Manager",
+    firstName: "Owner",
+    lastName: "User",
+    email: "owner@stockpilot.com",
+    role: "Owner",
   },
   {
-    firstName: "Employee",
-    lastName: "Emily",
-    email: "employee@stockpilot.com",
-    role: "Employee",
+    firstName: "Stock",
+    lastName: "Manager",
+    email: "manager@stockpilot.com",
+    role: "Stock Manager",
   },
 ];
 

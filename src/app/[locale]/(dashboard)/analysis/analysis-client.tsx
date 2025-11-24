@@ -36,7 +36,7 @@ export function AnalysisClient() {
   const t = useTranslations("AnalysisPage");
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
-  const isCurrentUserAdmin = currentUser?.role === 'Admin';
+  const canViewPage = currentUser?.role === 'Owner';
 
   const productsQuery = useMemoFirebase(
     () => (firestore ? collection(firestore, "products") : null),
@@ -46,13 +46,13 @@ export function AnalysisClient() {
     useCollection<Product>(productsQuery);
 
   const recentMovementsQuery = useMemoFirebase(() => {
-    if (!firestore || !isCurrentUserAdmin) return null;
+    if (!firestore || !canViewPage) return null;
     const ninetyDaysAgo = subDays(new Date(), ANALYSIS_DAYS);
     return query(
       collection(firestore, "stock_movements"),
       where('date', '>=', Timestamp.fromDate(ninetyDaysAgo))
     );
-  }, [firestore, isCurrentUserAdmin]);
+  }, [firestore, canViewPage]);
 
   const { data: stockMovements, isLoading: movementsLoading } =
     useCollection<StockMovement>(recentMovementsQuery);
@@ -79,7 +79,7 @@ export function AnalysisClient() {
     });
   }, [products, stockMovements]);
 
-  const isLoading = productsLoading || (isCurrentUserAdmin && movementsLoading);
+  const isLoading = productsLoading || (canViewPage && movementsLoading);
 
   if (isLoading) {
     return (

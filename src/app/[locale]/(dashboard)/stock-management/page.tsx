@@ -22,7 +22,7 @@ export default function StockMovementsPage() {
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
   
-  const canViewStockManagement = currentUser?.role === 'Admin' || currentUser?.role === 'Stock Manager';
+  const canViewStockManagement = currentUser?.role === 'Admin' || currentUser?.role === 'Owner' || currentUser?.role === 'Stock Manager';
   
   const productsQuery = useMemoFirebase(
     () => (firestore ? collection(firestore, 'products') : null),

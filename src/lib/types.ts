@@ -4,7 +4,7 @@ export type User = {
   firstName: string;
   lastName: string;
   email: string;
-  role: "Admin" | "Stock Manager" | "Employee";
+  role: "Admin" | "Owner" | "Stock Manager";
 };
 
 export type Product = {

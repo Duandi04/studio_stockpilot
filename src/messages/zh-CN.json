@@ -1,3 +1,4 @@
+
 {
   "Header": {
     "profile": "个人资料",
@@ -20,14 +21,14 @@
     "low_stock_alerts_desc": "低于安全库存水平的物品",
     "total_users": "总用户数",
     "total_users_desc": "系统中的活跃用户",
-    "total_users_na": "仅限管理员查看",
+    "total_users_na": "仅限管理员或所有者查看",
     "movements_overview": "库存变动概览",
     "movements_desc": "过去6个月的入库与出库库存。",
-    "movements_desc_na": "详细分析仅对管理员用户开放。",
+    "movements_desc_na": "详细分析仅对授权用户开放。",
     "recent_transactions": "最近的交易",
     "recent_transactions_desc": "最近库存变动的日志。",
-    "recent_transactions_desc_na": "需要管理员权限才能查看交易。",
-    "admin_required": "需要管理员权限才能查看此内容。",
+    "recent_transactions_desc_na": "需要权限才能查看交易。",
+    "admin_required": "需要权限才能查看此内容。",
     "no_recent_transactions": "没有最近的交易记录。",
     "product": "产品",
     "type": "类型",
@@ -81,7 +82,7 @@
     "title": "库存分析",
     "description": "分析产品性能以识别快销和滞销商品。",
     "access_denied_title": "访问被拒绝",
-    "access_denied_desc": "查看库存分析仅限于管理员。",
+    "access_denied_desc": "查看库存分析仅限于所有者。",
     "fast_moving_title": "快销库存",
     "fast_moving_desc": "过去{days}天内销量高的产品。",
     "slow_moving_title": "滞销库存",
@@ -182,8 +183,8 @@
     "title": "库存变动",
     "description": "记录入库和出库批次，并查看交易历史记录。",
     "access_denied_title": "访问被拒绝",
-    "access_denied_desc_view": "查看库存管理仅限于管理员和库存经理。",
-    "access_denied_desc_manage": "管理库存变动仅限于管理员。",
+    "access_denied_desc_view": "查看库存管理仅限于授权人员。",
+    "access_denied_desc_manage": "管理库存变动仅限于授权人员。",
     "edit_form": {
       "edit_title": "编辑库存变动",
       "edit_desc": "正在编辑交易ID的详细信息：{id}...",
@@ -318,6 +319,7 @@
       "role_employee": "员工",
       "role_manager": "库存经理",
       "role_admin": "管理员",
+      "role_owner": "所有者",
       "cancel_button": "取消",
       "create_button": "创建用户",
       "save_button": "保存更改",
@@ -363,5 +365,3 @@
     }
   }
 }
-
-    

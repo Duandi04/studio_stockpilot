@@ -13,7 +13,8 @@
         },
         "role": {
           "type": "string",
-          "description": "The role of the user (Admin, Stock Manager, Employee)."
+          "description": "The role of the user (Admin, Owner, Stock Manager).",
+          "enum": ["Admin", "Owner", "Stock Manager"]
         },
         "email": {
           "type": "string",

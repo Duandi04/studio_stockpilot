@@ -28,10 +28,9 @@ export default function AnalysisPage() {
       )
     }
 
-    // currentUser is guaranteed to be loaded by the layout
-    const isCurrentUserAdmin = currentUser?.role === 'Admin';
+    const canViewPage = currentUser?.role === 'Owner';
 
-    if (!isCurrentUserAdmin) {
+    if (!canViewPage) {
         return (
             <>
                 <PageHeader

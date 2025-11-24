@@ -28,23 +28,35 @@ export function AppSidebar({ currentUser }: { currentUser: User | null }) {
   const t = useTranslations('Sidebar');
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
-  const isCurrentUserAdmin = currentUser?.role === 'Admin';
+  
+  type RoleAccess = {
+    [key in User['role']]: string[];
+  };
+
+  const roleAccess: RoleAccess = {
+    'Admin': ['/', '/products', '/stock-management', '/users'],
+    'Owner': ['/', '/products', '/stock-management', '/users', '/forecasting', '/analysis'],
+    'Stock Manager': ['/', '/products', '/stock-management']
+  };
   
   const menuItems = [
-    { href: "/", label: t("dashboard"), icon: LayoutDashboard, adminOnly: false },
-    { href: "/products", label: t("products"), icon: Boxes, adminOnly: false },
-    { href: "/stock-management", label: t("stock_movements"), icon: ArrowRightLeft, adminOnly: true },
-    { href: "/users", label: t("user_management"), icon: Users, adminOnly: true },
-    { href: "/forecasting", label: t("forecasting"), icon: LineChart, adminOnly: false },
-    { href: "/analysis", label: t("analysis"), icon: Activity, adminOnly: true },
+    { href: "/", label: t("dashboard"), icon: LayoutDashboard },
+    { href: "/products", label: t("products"), icon: Boxes },
+    { href: "/stock-management", label: t("stock_movements"), icon: ArrowRightLeft },
+    { href: "/users", label: t("user_management"), icon: Users },
+    { href: "/forecasting", label: t("forecasting"), icon: LineChart },
+    { href: "/analysis", label: t("analysis"), icon: Activity },
   ];
 
   const bottomMenuItems = [
-      { href: "/profile", label: "Profile", icon: UserIcon, adminOnly: false, hidden: true },
+      { href: "/profile", label: "Profile", icon: UserIcon, hidden: true },
   ]
 
-  const visibleMenuItems = menuItems.filter(item => !item.adminOnly || isCurrentUserAdmin);
-  const visibleBottomMenuItems = bottomMenuItems.filter(item => (!item.adminOnly || isCurrentUserAdmin) && !item.hidden);
+  const userRole = currentUser?.role || 'Stock Manager';
+  const accessiblePaths = roleAccess[userRole] || [];
+
+  const visibleMenuItems = menuItems.filter(item => accessiblePaths.includes(item.href));
+  const visibleBottomMenuItems = bottomMenuItems.filter(item => !item.hidden);
 
   const handleLinkClick = () => {
     setOpenMobile(false);

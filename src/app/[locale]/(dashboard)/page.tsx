@@ -79,7 +79,9 @@ export default function DashboardPage() {
   const t = useTranslations('Dashboard');
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
-  const isCurrentUserAdmin = currentUser?.role === 'Admin';
+  
+  const canViewUsers = currentUser?.role === 'Admin' || currentUser?.role === 'Owner';
+  const canViewMovements = currentUser?.role === 'Admin' || currentUser?.role === 'Owner' || currentUser?.role === 'Stock Manager';
 
   const productsQuery = useMemoFirebase(
     () => (firestore ? collection(firestore, 'products') : null),
@@ -89,21 +91,21 @@ export default function DashboardPage() {
     useCollection<Product>(productsQuery);
 
   const allUsersQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? collection(firestore, 'users') : null),
-    [firestore, isCurrentUserAdmin]
+    () => (firestore && canViewUsers ? collection(firestore, 'users') : null),
+    [firestore, canViewUsers]
   );
   const { data: allUsers, isLoading: areAllUsersLoading } = useCollection<User>(allUsersQuery);
 
   const stockMovementsQuery = useMemoFirebase(
     () =>
-      firestore
+      firestore && canViewMovements
         ? query(
             collection(firestore, 'stock_movements'),
             orderBy('date', 'desc'),
-            isCurrentUserAdmin ? limit(5) : undefined
+            limit(5)
           )
         : null,
-    [firestore, isCurrentUserAdmin]
+    [firestore, canViewMovements]
   );
   const { data: stockMovements, isLoading: movementsLoading } = useCollection<StockMovement>(stockMovementsQuery);
 
@@ -125,8 +127,8 @@ export default function DashboardPage() {
   const lowStockProducts =
     products?.filter((p) => (productStockLevels.get(p.id) || 0) < p.safetyStock).length ?? 0;
 
-  const isLoading = productsLoading || movementsLoading || (isCurrentUserAdmin && areAllUsersLoading);
-  const isUserCardLoading = isCurrentUserAdmin ? areAllUsersLoading : false;
+  const isLoading = productsLoading || movementsLoading || (canViewUsers && areAllUsersLoading);
+  const isUserCardLoading = canViewUsers ? areAllUsersLoading : false;
   const recentTransactions = stockMovements?.slice(0, 5) || [];
 
 
@@ -154,8 +156,8 @@ export default function DashboardPage() {
         />
         <DashboardCard
           title={t('total_users')}
-          value={isCurrentUserAdmin && allUsers ? allUsers.length : 'N/A'}
-          description={isCurrentUserAdmin ? t('total_users_desc') : t('total_users_na')}
+          value={canViewUsers && allUsers ? allUsers.length : 'N/A'}
+          description={canViewUsers ? t('total_users_desc') : t('total_users_na')}
           icon={Users}
           isLoading={isUserCardLoading}
         />
@@ -165,11 +167,11 @@ export default function DashboardPage() {
           <CardHeader>
             <CardTitle>{t('movements_overview')}</CardTitle>
             <CardDescription>
-              {isCurrentUserAdmin ? t('movements_desc') : t('movements_desc_na')}
+              {canViewMovements ? t('movements_desc') : t('movements_desc_na')}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {isCurrentUserAdmin ? (
+            {canViewMovements ? (
                <StockMovementsChart />
             ) : (
               <div className="h-[300px] flex items-center justify-center text-center text-muted-foreground">
@@ -182,11 +184,11 @@ export default function DashboardPage() {
           <CardHeader>
             <CardTitle>{t('recent_transactions')}</CardTitle>
             <CardDescription>
-              {isCurrentUserAdmin ? t('recent_transactions_desc') : t('recent_transactions_desc_na')}
+              {canViewMovements ? t('recent_transactions_desc') : t('recent_transactions_desc_na')}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {!isCurrentUserAdmin ? (
+            {!canViewMovements ? (
                <div className="h-[200px] flex items-center justify-center text-center text-muted-foreground">
                 <p>{t('admin_required')}</p>
               </div>

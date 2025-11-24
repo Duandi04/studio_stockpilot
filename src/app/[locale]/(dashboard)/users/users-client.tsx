@@ -97,7 +97,7 @@ const userSchema = z.object({
   lastName: z.string().min(1, 'Last name is required'),
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
-  role: z.enum(['Admin', 'Stock Manager', 'Employee']),
+  role: z.enum(['Admin', 'Owner', 'Stock Manager']),
 });
 
 const userEditSchema = userSchema.omit({ password: true });
@@ -133,7 +133,7 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
                 lastName: '',
                 email: '',
                 password: '',
-                role: 'Employee',
+                role: 'Stock Manager',
             });
         }
     }
@@ -285,9 +285,9 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="Employee">{t('role_employee')}</SelectItem>
                       <SelectItem value="Stock Manager">{t('role_manager')}</SelectItem>
                       <SelectItem value="Admin">{t('role_admin')}</SelectItem>
+                      <SelectItem value="Owner">{t('role_owner')}</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage />
@@ -416,11 +416,14 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
             {t('header_role')}
           </Button>
         ),
-        cell: ({ row }) => (
-            <Badge variant={row.original.role === 'Admin' ? 'default' : row.original.role === 'Stock Manager' ? 'secondary' : 'outline'}>
-                {row.original.role}
-            </Badge>
-        ),
+        cell: ({ row }) => {
+            const role = row.original.role;
+            return (
+                <Badge variant={role === 'Admin' ? 'default' : role === 'Owner' ? 'secondary' : 'outline'}>
+                    {role}
+                </Badge>
+            )
+        },
         filterFn: (row, id, value) => {
             return value.includes(row.getValue(id));
         },
@@ -528,7 +531,7 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
                         >
                         {t('filter_all')}
                         </DropdownMenuCheckboxItem>
-                        {['Admin', 'Stock Manager', 'Employee'].map(role => (
+                        {['Admin', 'Owner', 'Stock Manager'].map(role => (
                             <DropdownMenuCheckboxItem
                                 key={role}
                                 checked={(table.getColumn('role')?.getFilterValue() as string[])?.includes(role)}
