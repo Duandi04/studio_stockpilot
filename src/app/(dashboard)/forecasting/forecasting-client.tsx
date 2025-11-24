@@ -144,7 +144,6 @@ export function ForecastingClient() {
     const chartHtml = renderToStaticMarkup(chartComponent);
     const productName = products?.find((p) => p.id === productId)?.name || 'Selected Product';
     
-    // Find the href of the main stylesheet
     const stylesheetUrl = Array.from(document.styleSheets).find(
         s => s.href && s.href.includes('main-')
     )?.href || '';
@@ -197,40 +196,26 @@ export function ForecastingClient() {
       printWindow.document.write(printContent);
       printWindow.document.close();
 
-      const images = printWindow.document.images;
-      let loadedImages = 0;
-      const totalImages = images.length;
-      
-      const checkImagesLoaded = () => {
-          if (loadedImages === totalImages) {
-              printWindow.focus();
-              printWindow.print();
-              printWindow.close();
+      const checkRendered = setInterval(() => {
+        const chartContainer = printWindow.document.getElementById('chart-container');
+        // Check if the container has rendered with some content
+        if (chartContainer && chartContainer.offsetHeight > 0) {
+            clearInterval(checkRendered);
+            printWindow.focus();
+            printWindow.print();
+            printWindow.close();
+            setIsPrinting(false);
+        }
+      }, 100);
+
+      // Timeout to prevent infinite loop
+      setTimeout(() => {
+          clearInterval(checkRendered);
+          if (isPrinting) {
               setIsPrinting(false);
           }
-      };
+      }, 10000); // 10 second timeout
 
-      if (totalImages === 0) {
-          // If no images, print immediately
-          setTimeout(() => {
-              printWindow.focus();
-              printWindow.print();
-              printWindow.close();
-              setIsPrinting(false);
-          }, 500); // Small delay to ensure content is painted
-      } else {
-          Array.from(images).forEach(img => {
-              img.onload = () => {
-                  loadedImages++;
-                  checkImagesLoaded();
-              };
-              // If an image fails to load, still count it to avoid blocking print forever
-              img.onerror = () => {
-                  loadedImages++;
-                  checkImagesLoaded();
-              };
-          });
-      }
     } else {
         setIsPrinting(false);
     }

@@ -79,41 +79,44 @@ function StockMovementDetailsDialog({
   const handlePrintQr = () => {
     setIsPrinting(true);
     const canvas = document.querySelector('#qr-code-to-print canvas') as HTMLCanvasElement;
-    if (canvas) {
-        const qrImageSrc = canvas.toDataURL('image/png');
-        const printWindow = window.open('', '', 'height=400,width=400');
-        if (printWindow) {
-            printWindow.document.write('<html><head><title>Print QR Code</title>');
-            printWindow.document.write('<style>body { text-align: center; font-family: sans-serif; }</style>');
-            printWindow.document.write('</head><body>');
-            printWindow.document.write(`<h3>${product?.name || 'Transaction'}</h3>`);
-            printWindow.document.write(`<p>Batch ID: ${movement.batchId.substring(0, 8)}...</p>`);
-            
-            const img = printWindow.document.createElement('img');
-            img.src = qrImageSrc;
-            img.style.width = '200px';
-            img.style.height = '200px';
+    if (!canvas) {
+        setIsPrinting(false);
+        return;
+    }
+    
+    const qrImageSrc = canvas.toDataURL('image/png');
+    const printWindow = window.open('', '', 'height=400,width=400');
+    
+    if (printWindow) {
+        printWindow.document.write('<html><head><title>Print QR Code</title>');
+        printWindow.document.write('<style>body { text-align: center; font-family: sans-serif; }</style>');
+        printWindow.document.write('</head><body>');
+        printWindow.document.write(`<h3>${product?.name || 'Transaction'}</h3>`);
+        printWindow.document.write(`<p>Batch ID: ${movement.batchId.substring(0, 8)}...</p>`);
+        printWindow.document.write(`<img id="qrPrintImage" src="${qrImageSrc}" style="width: 200px; height: 200px;" />`);
+        printWindow.document.write('</body></html>');
+        printWindow.document.close();
 
-            img.onload = () => {
-                printWindow.document.body.appendChild(img);
+        const qrImage = printWindow.document.getElementById('qrPrintImage') as HTMLImageElement;
+
+        const checkImageReady = setInterval(() => {
+            if (qrImage.complete && qrImage.naturalHeight !== 0) {
+                clearInterval(checkImageReady);
                 printWindow.focus();
                 printWindow.print();
                 printWindow.close();
                 setIsPrinting(false);
-            };
+            }
+        }, 100);
 
-            img.onerror = () => {
-                // Handle image load error if needed
-                printWindow.close();
-                setIsPrinting(false);
-            };
+        // Timeout to prevent infinite loop
+        setTimeout(() => {
+            clearInterval(checkImageReady);
+            if(isPrinting) {
+              setIsPrinting(false);
+            }
+        }, 5000);
 
-            printWindow.document.write('</body></html>');
-            printWindow.document.close();
-
-        } else {
-            setIsPrinting(false);
-        }
     } else {
         setIsPrinting(false);
     }
@@ -338,7 +341,7 @@ export function StockMovementsDataTable({
             .map(val => `"${String(val ?? '').replace(/"/g, '""')}"`).join(',');
     });
 
-    const csvContent = 'data:text/csv;charset=utf-t,' + [headers.join(','), ...rows].join('\n');
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
