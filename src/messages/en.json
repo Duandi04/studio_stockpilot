@@ -8,6 +8,7 @@
     "dashboard": "Dashboard",
     "products": "Products",
     "stock_movements": "Stock Movements",
+    "notifications": "Notifications",
     "user_management": "User Management",
     "forecasting": "Forecasting",
     "analysis": "Analysis"
@@ -54,6 +55,20 @@
     "password_reset_desc": "Check your inbox for password reset instructions.",
     "email_required_title": "Email Required",
     "email_required_desc": "Please enter your email to reset your password."
+  },
+  "NotificationsPage": {
+    "title": "Notifications",
+    "description": "Critical alerts about your inventory status.",
+    "all_clear_title": "All Clear!",
+    "all_clear_desc": "There are no new notifications. Your inventory is in good shape.",
+    "low_stock_title": "Low Stock Alerts",
+    "low_stock_desc": "These products have fallen below their safety stock level.",
+    "low_stock_item_desc": "Current stock is {stock} {unit}, which is below the safety level of {safetyStock} {unit}.",
+    "no_low_stock": "No products are currently low on stock.",
+    "expiring_title": "Expiring Soon",
+    "expiring_desc": "These batches will expire within the next {days} days.",
+    "expiring_item_desc": "{quantity} {unit} will expire in {days} days.",
+    "no_expiring_items": "No batches are expiring soon."
   },
   "ForecastingPage": {
     "title": "Stock Forecasting",

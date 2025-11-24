@@ -19,7 +19,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Boxes, Users, AlertTriangle } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
-import { format, differenceInDays, addDays } from 'date-fns';
+import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { StockMovementsChart } from './stock-movements-chart';
 import {
@@ -30,10 +30,9 @@ import {
 import { collection, limit, orderBy, query } from 'firebase/firestore';
 import type { Product, StockMovement, User } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useMemo, useContext, useEffect } from 'react';
+import { useMemo, useContext } from 'react';
 import { UserContext } from '@/context/user-context';
 import {useTranslations} from 'next-intl';
-import { useToast } from '@/hooks/use-toast';
 
 
 interface DashboardCardProps {
@@ -80,7 +79,6 @@ export default function DashboardPage() {
   const t = useTranslations('Dashboard');
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
-  const { toast } = useToast();
   
   const canViewUsers = currentUser?.role === 'Admin' || currentUser?.role === 'Owner';
   const canViewMovements = currentUser?.role === 'Admin' || currentUser?.role === 'Owner' || currentUser?.role === 'Stock Manager';
@@ -137,42 +135,6 @@ export default function DashboardPage() {
 
   const lowStockProducts =
     products?.filter((p) => (productStockLevels.get(p.id) || 0) < p.safetyStock).length ?? 0;
-
-  useEffect(() => {
-    if (allStockMovements && products && canViewMovements) {
-      const thirtyDaysFromNow = addDays(new Date(), 30);
-      const expiringBatches = new Set<string>();
-
-      const batchQuantities = allStockMovements.reduce((acc, m) => {
-        if (!acc[m.batchId]) {
-          acc[m.batchId] = { remaining: 0, expiry: m.expiryDate, productId: m.productId };
-        }
-        if (m.type === 'incoming') {
-          acc[m.batchId].remaining += m.quantity;
-        } else {
-          acc[m.batchId].remaining -= m.quantity;
-        }
-        return acc;
-      }, {} as Record<string, { remaining: number; expiry?: Date, productId: string }>);
-
-      Object.values(batchQuantities).forEach(batch => {
-        const expiryDate = (batch.expiry as any)?.toDate();
-        if (expiryDate && expiryDate <= thirtyDaysFromNow && batch.remaining > 0) {
-            const productName = products.find(p => p.id === batch.productId)?.name || "Unknown Product";
-            expiringBatches.add(productName);
-        }
-      });
-      
-      if (expiringBatches.size > 0) {
-        toast({
-          variant: "destructive",
-          title: "Expiry Alert",
-          description: `The following products have batches expiring soon: ${Array.from(expiringBatches).join(", ")}.`,
-        });
-      }
-    }
-  }, [allStockMovements, products, canViewMovements, toast]);
-
 
   const isLoading = productsLoading || movementsLoading || (canViewUsers && areAllUsersLoading) || allMovementsLoading;
   const isUserCardLoading = canViewUsers ? areAllUsersLoading : false;

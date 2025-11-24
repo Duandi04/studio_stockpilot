@@ -18,6 +18,7 @@ import {
   Warehouse,
   Activity,
   User as UserIcon,
+  Bell,
 } from "lucide-react";
 import type { User } from '@/lib/types';
 import { useSidebar } from '@/components/ui/sidebar';
@@ -34,15 +35,16 @@ export function AppSidebar({ currentUser }: { currentUser: User | null }) {
   };
 
   const roleAccess: RoleAccess = {
-    'Admin': ['/', '/products', '/stock-management', '/users'],
-    'Owner': ['/', '/products', '/stock-management', '/users', '/forecasting', '/analysis'],
-    'Stock Manager': ['/', '/products', '/stock-management']
+    'Admin': ['/', '/products', '/stock-management', '/users', '/notifications'],
+    'Owner': ['/', '/products', '/stock-management', '/users', '/forecasting', '/analysis', '/notifications'],
+    'Stock Manager': ['/', '/products', '/stock-management', '/notifications']
   };
   
   const menuItems = [
     { href: "/", label: t("dashboard"), icon: LayoutDashboard },
     { href: "/products", label: t("products"), icon: Boxes },
     { href: "/stock-management", label: t("stock_movements"), icon: ArrowRightLeft },
+    { href: "/notifications", label: t("notifications"), icon: Bell },
     { href: "/users", label: t("user_management"), icon: Users },
     { href: "/forecasting", label: t("forecasting"), icon: LineChart },
     { href: "/analysis", label: t("analysis"), icon: Activity },

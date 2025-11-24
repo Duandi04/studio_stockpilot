@@ -8,6 +8,7 @@
     "dashboard": "Dasbor",
     "products": "Produk",
     "stock_movements": "Pergerakan Stok",
+    "notifications": "Notifikasi",
     "user_management": "Manajemen Pengguna",
     "forecasting": "Peramalan",
     "analysis": "Analisis"
@@ -54,6 +55,20 @@
     "password_reset_desc": "Periksa kotak masuk Anda untuk instruksi reset kata sandi.",
     "email_required_title": "Email Diperlukan",
     "email_required_desc": "Silakan masukkan email Anda untuk mereset kata sandi Anda."
+  },
+  "NotificationsPage": {
+    "title": "Notifikasi",
+    "description": "Peringatan penting tentang status inventaris Anda.",
+    "all_clear_title": "Semua Aman!",
+    "all_clear_desc": "Tidak ada notifikasi baru. Inventaris Anda dalam kondisi baik.",
+    "low_stock_title": "Peringatan Stok Rendah",
+    "low_stock_desc": "Produk-produk ini telah berada di bawah tingkat stok pengaman.",
+    "low_stock_item_desc": "Stok saat ini adalah {stock} {unit}, yang berada di bawah tingkat pengaman {safetyStock} {unit}.",
+    "no_low_stock": "Saat ini tidak ada produk yang stoknya menipis.",
+    "expiring_title": "Segera Kedaluwarsa",
+    "expiring_desc": "Batch-batch ini akan kedaluwarsa dalam {days} hari ke depan.",
+    "expiring_item_desc": "{quantity} {unit} akan kedaluwarsa dalam {days} hari.",
+    "no_expiring_items": "Tidak ada batch yang akan segera kedaluwarsa."
   },
   "ForecastingPage": {
     "title": "Peramalan Stok",

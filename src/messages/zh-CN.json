@@ -8,6 +8,7 @@
     "dashboard": "仪表板",
     "products": "产品",
     "stock_movements": "库存变动",
+    "notifications": "通知",
     "user_management": "用户管理",
     "forecasting": "预测",
     "analysis": "分析"
@@ -54,6 +55,20 @@
     "password_reset_desc": "请检查您的收件箱以获取密码重置说明。",
     "email_required_title": "需要电子邮件",
     "email_required_desc": "请输入您的电子邮件以重置密码。"
+  },
+  "NotificationsPage": {
+    "title": "通知",
+    "description": "有关您的库存状态的重要警报。",
+    "all_clear_title": "一切正常！",
+    "all_clear_desc": "没有新通知。您的库存状况良好。",
+    "low_stock_title": "低库存警报",
+    "low_stock_desc": "这些产品已低于其安全库存水平。",
+    "low_stock_item_desc": "当前库存为 {stock} {unit}，低于 {safetyStock} {unit} 的安全水平。",
+    "no_low_stock": "目前没有产品库存不足。",
+    "expiring_title": "即将到期",
+    "expiring_desc": "这些批次将在未来 {days} 天内到期。",
+    "expiring_item_desc": "{quantity} {unit} 将在 {days} 天内到期。",
+    "no_expiring_items": "没有即将到期的批次。"
   },
   "ForecastingPage": {
     "title": "库存预测",

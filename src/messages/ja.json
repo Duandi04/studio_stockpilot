@@ -8,6 +8,7 @@
     "dashboard": "ダッシュボード",
     "products": "製品",
     "stock_movements": "在庫移動",
+    "notifications": "通知",
     "user_management": "ユーザー管理",
     "forecasting": "予測",
     "analysis": "分析"
@@ -54,6 +55,20 @@
     "password_reset_desc": "受信トレイでパスワードリセットの手順を確認してください。",
     "email_required_title": "メールアドレスが必要です",
     "email_required_desc": "パスワードをリセットするにはメールアドレスを入力してください。"
+  },
+  "NotificationsPage": {
+    "title": "通知",
+    "description": "在庫状況に関する重要なアラート。",
+    "all_clear_title": "すべてクリア！",
+    "all_clear_desc": "新しい通知はありません。在庫は良好な状態です。",
+    "low_stock_title": "在庫僅少アラート",
+    "low_stock_desc": "これらの製品は安全在庫レベルを下回っています。",
+    "low_stock_item_desc": "現在の在庫は{stock} {unit}で、安全レベルの{safetyStock} {unit}を下回っています。",
+    "no_low_stock": "現在在庫が少ない製品はありません。",
+    "expiring_title": "まもなく期限切れ",
+    "expiring_desc": "これらのバッチは今後{days}日以内に期限切れになります。",
+    "expiring_item_desc": "{quantity} {unit}は{days}日で期限切れになります。",
+    "no_expiring_items": "まもなく期限切れになるバッチはありません。"
   },
   "ForecastingPage": {
     "title": "在庫予測",
