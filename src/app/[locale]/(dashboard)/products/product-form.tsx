@@ -75,12 +75,12 @@ export function ProductForm({
     if (open) {
       if (mode === 'edit' && product) {
         form.reset({
-          name: product.name,
-          sku: product.sku,
-          category: product.category,
-          safetyStock: product.safetyStock,
-          fastMovingThreshold: product.fastMovingThreshold,
-          unit: product.unit,
+          name: product.name || '',
+          sku: product.sku || '',
+          category: product.category || '',
+          safetyStock: product.safetyStock ?? 5,
+          fastMovingThreshold: product.fastMovingThreshold ?? 25,
+          unit: product.unit || 'pcs',
         });
       } else {
         form.reset({
