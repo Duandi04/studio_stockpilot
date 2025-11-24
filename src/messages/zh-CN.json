@@ -344,7 +344,7 @@
       "toast_edit_error_desc": "用户或数据库不可用。",
       "toast_edit_success_title": "用户已更新",
       "toast_edit_success_desc": "用户信息已保存。",
-      "toast_edit_failed_title": "更新失败"
+      "toast_failed_title": "更新失败"
     },
     "details_dialog": {
       "title": "用户详情",
