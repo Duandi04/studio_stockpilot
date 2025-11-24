@@ -183,5 +183,3 @@ export function ProductTransactionHistory({ product }: { product: Product }) {
     </div>
   );
 }
-
-    

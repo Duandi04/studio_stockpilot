@@ -28,6 +28,7 @@ const AnalyzeStockTrendsInputSchema = z.object({
     .describe(
       'The number of days to forecast stock availability for, between 7 and 30 days.'
     ),
+  language: z.string().optional().describe('The language for the response (e.g., "en" for English, "id" for Indonesian).'),
 });
 export type AnalyzeStockTrendsInput = z.infer<typeof AnalyzeStockTrendsInputSchema>;
 
@@ -47,6 +48,10 @@ const prompt = ai.definePrompt({
   input: {schema: AnalyzeStockTrendsInputSchema},
   output: {schema: AnalyzeStockTrendsOutputSchema},
   prompt: `You are an expert stock analyst for a manufacturing company. Your task is to analyze historical stock data for a specific product and provide a forecast and recommendations.
+
+{{#if language}}
+Generate the response in {{language}}.
+{{/if}}
 
 CONTEXT:
 - The data provided is a CSV of daily stock levels for one product.

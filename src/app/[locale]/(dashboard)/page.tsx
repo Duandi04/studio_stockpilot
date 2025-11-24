@@ -32,6 +32,7 @@ import type { Product, StockMovement, User } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMemo, useContext } from 'react';
 import { UserContext } from '@/context/user-context';
+import {useTranslations} from 'next-intl';
 
 
 interface DashboardCardProps {
@@ -75,6 +76,7 @@ function DashboardCard({
 }
 
 export default function DashboardPage() {
+  const t = useTranslations('Dashboard');
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
@@ -131,29 +133,29 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader
-        title={`Welcome, ${currentUser?.firstName || 'User'}`}
-        description="Here's a snapshot of your inventory."
+        title={t('welcome', {firstName: currentUser?.firstName || 'User'})}
+        description={t('snapshot')}
       />
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <DashboardCard
-          title="Total Products"
+          title={t('total_products')}
           value={products?.length ?? 0}
-          description="Unique products in inventory"
+          description={t('total_products_desc')}
           icon={Boxes}
           isLoading={productsLoading}
         />
         <DashboardCard
-          title="Low Stock Alerts"
+          title={t('low_stock_alerts')}
           value={lowStockProducts}
-          description="Items below safety stock level"
+          description={t('low_stock_alerts_desc')}
           icon={AlertTriangle}
           iconClass="text-destructive"
           isLoading={productsLoading || movementsLoading}
         />
         <DashboardCard
-          title="Total Users"
+          title={t('total_users')}
           value={isCurrentUserAdmin && allUsers ? allUsers.length : 'N/A'}
-          description={isCurrentUserAdmin ? "Active users in the system" : "Admin view only"}
+          description={isCurrentUserAdmin ? t('total_users_desc') : t('total_users_na')}
           icon={Users}
           isLoading={isUserCardLoading}
         />
@@ -161,9 +163,9 @@ export default function DashboardPage() {
       <div className="grid gap-4 mt-6 md:grid-cols-2 lg:grid-cols-7">
         <Card className="lg:col-span-4">
           <CardHeader>
-            <CardTitle>Stock Movements Overview</CardTitle>
+            <CardTitle>{t('movements_overview')}</CardTitle>
             <CardDescription>
-              {isCurrentUserAdmin ? "Incoming vs. Outgoing stock for the last 6 months." : "Detailed analytics available for admin users."}
+              {isCurrentUserAdmin ? t('movements_desc') : t('movements_desc_na')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -171,22 +173,22 @@ export default function DashboardPage() {
                <StockMovementsChart />
             ) : (
               <div className="h-[300px] flex items-center justify-center text-center text-muted-foreground">
-                <p>Admin access required to view stock movement analytics.</p>
+                <p>{t('admin_required')}</p>
               </div>
             )}
           </CardContent>
         </Card>
         <Card className="lg:col-span-3">
           <CardHeader>
-            <CardTitle>Recent Transactions</CardTitle>
+            <CardTitle>{t('recent_transactions')}</CardTitle>
             <CardDescription>
-              {isCurrentUserAdmin ? "A log of the most recent stock movements." : "Admin access required to view transactions."}
+              {isCurrentUserAdmin ? t('recent_transactions_desc') : t('recent_transactions_desc_na')}
             </CardDescription>
           </CardHeader>
           <CardContent>
             {!isCurrentUserAdmin ? (
                <div className="h-[200px] flex items-center justify-center text-center text-muted-foreground">
-                <p>Admin access required to view transaction history.</p>
+                <p>{t('admin_required')}</p>
               </div>
             ) : isLoading ? (
               <div className="space-y-4">
@@ -198,16 +200,16 @@ export default function DashboardPage() {
               </div>
             ) : recentTransactions.length === 0 ? (
                 <div className="h-[200px] flex items-center justify-center text-center text-muted-foreground">
-                    <p>No recent transactions found.</p>
+                    <p>{t('no_recent_transactions')}</p>
                 </div>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Product</TableHead>
-                    <TableHead className="text-center">Type</TableHead>
-                    <TableHead className="text-right">Quantity</TableHead>
-                    <TableHead className="text-right">Date</TableHead>
+                    <TableHead>{t('product')}</TableHead>
+                    <TableHead className="text-center">{t('type')}</TableHead>
+                    <TableHead className="text-right">{t('quantity')}</TableHead>
+                    <TableHead className="text-right">{t('date')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

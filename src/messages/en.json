@@ -1,0 +1,80 @@
+{
+  "Header": {
+    "profile": "Profile",
+    "logout": "Log out"
+  },
+  "Sidebar": {
+    "dashboard": "Dashboard",
+    "products": "Products",
+    "stock_movements": "Stock Movements",
+    "user_management": "User Management",
+    "forecasting": "Forecasting",
+    "analysis": "Analysis"
+  },
+  "Dashboard": {
+    "welcome": "Welcome, {firstName}",
+    "snapshot": "Here's a snapshot of your inventory.",
+    "total_products": "Total Products",
+    "total_products_desc": "Unique products in inventory",
+    "low_stock_alerts": "Low Stock Alerts",
+    "low_stock_alerts_desc": "Items below safety stock level",
+    "total_users": "Total Users",
+    "total_users_desc": "Active users in the system",
+    "total_users_na": "Admin view only",
+    "movements_overview": "Stock Movements Overview",
+    "movements_desc": "Incoming vs. Outgoing stock for the last 6 months.",
+    "movements_desc_na": "Detailed analytics available for admin users.",
+    "recent_transactions": "Recent Transactions",
+    "recent_transactions_desc": "A log of the most recent stock movements.",
+    "recent_transactions_desc_na": "Admin access required to view transactions.",
+    "admin_required": "Admin access required to view this.",
+    "no_recent_transactions": "No recent transactions found.",
+    "product": "Product",
+    "type": "Type",
+    "quantity": "Quantity",
+    "date": "Date"
+  },
+  "LoginPage": {
+    "title": "Welcome to StockPilot",
+    "description": "Enter your credentials to access your account.",
+    "email_label": "Email",
+    "password_label": "Password",
+    "forgot_password": "Forgot password?",
+    "show_password": "Show password",
+    "hide_password": "Hide password",
+    "sign_in_button": "Sign In",
+    "signing_in_button": "Signing In...",
+    "login_failed_title": "Login Failed",
+    "invalid_credentials_error": "Invalid email or password. Please try again.",
+    "unexpected_error": "An unexpected error occurred. Please try again.",
+    "auth_not_ready_title": "Auth not ready",
+    "auth_not_ready_desc": "Firebase auth is not available, please try again.",
+    "password_reset_title": "Password Reset Email Sent",
+    "password_reset_desc": "Check your inbox for password reset instructions.",
+    "email_required_title": "Email Required",
+    "email_required_desc": "Please enter your email to reset your password."
+  },
+  "ForecastingPage": {
+    "title": "Stock Forecasting",
+    "description": "Predict future stock availability using AI-powered trend analysis.",
+    "config_title": "Analysis Configuration",
+    "config_desc": "Select a product and a forecast period to begin the analysis.",
+    "product_label": "Product",
+    "product_placeholder": "Select a product",
+    "period_label": "Forecast Period",
+    "period_placeholder": "Select days",
+    "next_7_days": "Next 7 Days",
+    "next_14_days": "Next 14 Days",
+    "next_30_days": "Next 30 Days",
+    "run_analysis_button": "Run AI Analysis",
+    "visualization_title": "Forecast Visualization",
+    "visualization_desc": "Visual representation of the forecasted stock availability.",
+    "chart_error": "Could not generate chart from forecast data.",
+    "ai_analysis_title": "AI Analysis",
+    "forecast_data_title": "Forecast Data",
+    "recommendations_title": "Recommendations"
+  },
+  "AnalyzeStockTrendsFlow": {
+    "prompt_language_instruction": "Generate the response in {language}."
+  }
+}

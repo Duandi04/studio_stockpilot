@@ -1,9 +1,6 @@
 
 "use client";
 
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { getAuth, signOut } from 'firebase/auth';
 import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
@@ -20,14 +17,21 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { LogOut, User as UserIcon, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
+import { useAuth } from '@/firebase';
+import { signOut } from 'firebase/auth';
+import { useTranslations } from 'next-intl';
+import { LanguageSwitcher } from './language-switcher';
+import { Link, useRouter } from '@/navigation';
+
 
 interface HeaderProps {
     currentUser: User | null;
 }
 
 export function Header({ currentUser }: HeaderProps) {
+  const t = useTranslations('Header');
   const router = useRouter();
-  const auth = getAuth();
+  const auth = useAuth();
   const { setTheme, theme } = useTheme();
 
   const handleLogout = async () => {
@@ -55,6 +59,7 @@ export function Header({ currentUser }: HeaderProps) {
         {/* Placeholder for breadcrumbs or page title if needed */}
       </div>
       <div className="flex items-center gap-2">
+         <LanguageSwitcher />
          <Button
             variant="ghost"
             size="icon"
@@ -87,13 +92,13 @@ export function Header({ currentUser }: HeaderProps) {
             <DropdownMenuItem asChild>
                 <Link href="/profile">
                     <UserIcon className="mr-2 h-4 w-4" />
-                    <span>Profile</span>
+                    <span>{t('profile')}</span>
                 </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout}>
               <LogOut className="mr-2 h-4 w-4" />
-              <span>Log out</span>
+              <span>{t('logout')}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

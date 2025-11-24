@@ -1,0 +1,80 @@
+{
+  "Header": {
+    "profile": "Profil",
+    "logout": "Keluar"
+  },
+  "Sidebar": {
+    "dashboard": "Dasbor",
+    "products": "Produk",
+    "stock_movements": "Pergerakan Stok",
+    "user_management": "Manajemen Pengguna",
+    "forecasting": "Peramalan",
+    "analysis": "Analisis"
+  },
+  "Dashboard": {
+    "welcome": "Selamat datang, {firstName}",
+    "snapshot": "Berikut adalah ringkasan inventaris Anda.",
+    "total_products": "Total Produk",
+    "total_products_desc": "Produk unik dalam inventaris",
+    "low_stock_alerts": "Peringatan Stok Rendah",
+    "low_stock_alerts_desc": "Item di bawah tingkat stok pengaman",
+    "total_users": "Total Pengguna",
+    "total_users_desc": "Pengguna aktif dalam sistem",
+    "total_users_na": "Hanya tampilan admin",
+    "movements_overview": "Tinjauan Pergerakan Stok",
+    "movements_desc": "Stok masuk vs. keluar selama 6 bulan terakhir.",
+    "movements_desc_na": "Analitik terperinci tersedia untuk pengguna admin.",
+    "recent_transactions": "Transaksi Terkini",
+    "recent_transactions_desc": "Catatan pergerakan stok terbaru.",
+    "recent_transactions_desc_na": "Akses admin diperlukan untuk melihat transaksi.",
+    "admin_required": "Diperlukan akses admin untuk melihat ini.",
+    "no_recent_transactions": "Tidak ada transaksi terkini yang ditemukan.",
+    "product": "Produk",
+    "type": "Tipe",
+    "quantity": "Kuantitas",
+    "date": "Tanggal"
+  },
+  "LoginPage": {
+    "title": "Selamat Datang di StockPilot",
+    "description": "Masukkan kredensial Anda untuk mengakses akun Anda.",
+    "email_label": "Email",
+    "password_label": "Kata Sandi",
+    "forgot_password": "Lupa kata sandi?",
+    "show_password": "Tampilkan kata sandi",
+    "hide_password": "Sembunyikan kata sandi",
+    "sign_in_button": "Masuk",
+    "signing_in_button": "Sedang Masuk...",
+    "login_failed_title": "Gagal Masuk",
+    "invalid_credentials_error": "Email atau kata sandi tidak valid. Silakan coba lagi.",
+    "unexpected_error": "Terjadi kesalahan tak terduga. Silakan coba lagi.",
+    "auth_not_ready_title": "Autentikasi belum siap",
+    "auth_not_ready_desc": "Autentikasi Firebase tidak tersedia, silakan coba lagi.",
+    "password_reset_title": "Email Reset Kata Sandi Terkirim",
+    "password_reset_desc": "Periksa kotak masuk Anda untuk instruksi reset kata sandi.",
+    "email_required_title": "Email Diperlukan",
+    "email_required_desc": "Silakan masukkan email Anda untuk mereset kata sandi Anda."
+  },
+  "ForecastingPage": {
+    "title": "Peramalan Stok",
+    "description": "Prediksi ketersediaan stok di masa depan menggunakan analisis tren bertenaga AI.",
+    "config_title": "Konfigurasi Analisis",
+    "config_desc": "Pilih produk dan periode peramalan untuk memulai analisis.",
+    "product_label": "Produk",
+    "product_placeholder": "Pilih produk",
+    "period_label": "Periode Peramalan",
+    "period_placeholder": "Pilih hari",
+    "next_7_days": "7 Hari Berikutnya",
+    "next_14_days": "14 Hari Berikutnya",
+    "next_30_days": "30 Hari Berikutnya",
+    "run_analysis_button": "Jalankan Analisis AI",
+    "visualization_title": "Visualisasi Peramalan",
+    "visualization_desc": "Representasi visual dari ketersediaan stok yang diramalkan.",
+    "chart_error": "Tidak dapat membuat bagan dari data peramalan.",
+    "ai_analysis_title": "Analisis AI",
+    "forecast_data_title": "Data Peramalan",
+    "recommendations_title": "Rekomendasi"
+  },
+  "AnalyzeStockTrendsFlow": {
+    "prompt_language_instruction": "Hasilkan respons dalam bahasa {language}."
+  }
+}

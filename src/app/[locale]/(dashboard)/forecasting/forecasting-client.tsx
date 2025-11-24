@@ -40,7 +40,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Product, StockMovement } from '@/lib/types';
-
+import {useTranslations, useLocale} from 'next-intl';
 
 const chartConfig = {
   forecast: {
@@ -50,6 +50,8 @@ const chartConfig = {
 };
 
 export function ForecastingClient() {
+  const t = useTranslations('ForecastingPage');
+  const locale = useLocale();
   const [productId, setProductId] = useState<string | null>(null);
   const [forecastDays, setForecastDays] = useState<string>('7');
   const [isLoading, setIsLoading] = useState(false);
@@ -99,6 +101,7 @@ export function ForecastingClient() {
         stockData: stockDataCsv,
         trendType: 'seasonal', // This can be made dynamic if needed
         forecastDays: parseInt(forecastDays, 10),
+        language: locale,
       });
       setResult(res);
       generateChartData(res.forecast);
@@ -115,18 +118,18 @@ export function ForecastingClient() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Analysis Configuration</CardTitle>
+          <CardTitle>{t('config_title')}</CardTitle>
           <CardDescription>
-            Select a product and a forecast period to begin the analysis.
+            {t('config_desc')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col md:flex-row gap-4">
             <div className="flex-1">
-              <label className="text-sm font-medium">Product</label>
+              <label className="text-sm font-medium">{t('product_label')}</label>
               <Select onValueChange={setProductId} disabled={isDataLoading}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a product" />
+                  <SelectValue placeholder={t('product_placeholder')} />
                 </SelectTrigger>
                 <SelectContent>
                   {products?.map((p) => (
@@ -138,15 +141,15 @@ export function ForecastingClient() {
               </Select>
             </div>
             <div className="flex-1">
-              <label className="text-sm font-medium">Forecast Period</label>
+              <label className="text-sm font-medium">{t('period_label')}</label>
               <Select value={forecastDays} onValueChange={setForecastDays}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select days" />
+                  <SelectValue placeholder={t('period_placeholder')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="7">Next 7 Days</SelectItem>
-                  <SelectItem value="14">Next 14 Days</SelectItem>
-                  <SelectItem value="30">Next 30 Days</SelectItem>
+                  <SelectItem value="7">{t('next_7_days')}</SelectItem>
+                  <SelectItem value="14">{t('next_14_days')}</SelectItem>
+                  <SelectItem value="30">{t('next_30_days')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -159,7 +162,7 @@ export function ForecastingClient() {
                 ) : (
                     <BrainCircuit className="mr-2 h-4 w-4" />
                 )}
-                Run AI Analysis
+                {t('run_analysis_button')}
             </Button>
         </CardFooter>
       </Card>
@@ -169,7 +172,7 @@ export function ForecastingClient() {
           <Card>
             <CardHeader className="flex flex-row items-center gap-2">
               <BarChart className="h-6 w-6" />
-              <CardTitle>Forecast Visualization</CardTitle>
+              <CardTitle>{t('visualization_title')}</CardTitle>
             </CardHeader>
             <CardContent>
               <Skeleton className="h-[300px] w-full" />
@@ -179,7 +182,7 @@ export function ForecastingClient() {
             <Card>
               <CardHeader className="flex flex-row items-center gap-2">
                 <FileText className="h-6 w-6" />
-                <CardTitle>AI Analysis</CardTitle>
+                <CardTitle>{t('ai_analysis_title')}</CardTitle>
               </CardHeader>
               <CardContent>
                 <Skeleton className="h-4 w-3/4 mb-2" />
@@ -190,7 +193,7 @@ export function ForecastingClient() {
             <Card>
               <CardHeader className="flex flex-row items-center gap-2">
                 <Lightbulb className="h-6 w-6" />
-                <CardTitle>Recommendations</CardTitle>
+                <CardTitle>{t('recommendations_title')}</CardTitle>
               </CardHeader>
               <CardContent>
                 <Skeleton className="h-4 w-3/4 mb-2" />
@@ -207,9 +210,9 @@ export function ForecastingClient() {
           <div className="grid md:grid-cols-2 gap-6">
             <Card>
               <CardHeader>
-                <CardTitle>Forecast Visualization</CardTitle>
+                <CardTitle>{t('visualization_title')}</CardTitle>
                 <CardDescription>
-                  Visual representation of the forecasted stock availability.
+                  {t('visualization_desc')}
                 </CardDescription>
               </CardHeader>
               <CardContent id="forecast-chart-container">
@@ -264,7 +267,7 @@ export function ForecastingClient() {
                     </ChartContainer>
                  ) : (
                     <div className="flex h-[300px] items-center justify-center text-muted-foreground">
-                        <p>Could not generate chart from forecast data.</p>
+                        <p>{t('chart_error')}</p>
                     </div>
                  )}
               </CardContent>
@@ -272,13 +275,13 @@ export function ForecastingClient() {
             <div className="space-y-6">
               <Card>
                 <CardHeader>
-                  <CardTitle>AI Analysis</CardTitle>
+                  <CardTitle>{t('ai_analysis_title')}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm">{result.analysis}</p>
                   <Card className="mt-4">
                     <CardHeader className="pb-2">
-                        <CardTitle className="text-base">Forecast Data</CardTitle>
+                        <CardTitle className="text-base">{t('forecast_data_title')}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <pre className="text-sm mt-2 text-muted-foreground bg-secondary/50 p-3 rounded-md max-h-40 overflow-auto">{result.forecast}</pre>
@@ -288,7 +291,7 @@ export function ForecastingClient() {
               </Card>
               <Card>
                 <CardHeader>
-                  <CardTitle>Recommendations</CardTitle>
+                  <CardTitle>{t('recommendations_title')}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm">{result.recommendations}</p>

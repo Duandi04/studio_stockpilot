@@ -1,8 +1,7 @@
 
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Link, usePathname } from "@/navigation";
 import {
   Sidebar,
   SidebarHeader,
@@ -22,30 +21,27 @@ import {
 } from "lucide-react";
 import type { User } from '@/lib/types';
 import { useSidebar } from '@/components/ui/sidebar';
+import { useTranslations } from 'next-intl';
 
 
-const menuItems = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard, adminOnly: false },
-  { href: "/products", label: "Products", icon: Boxes, adminOnly: false },
-  { href: "/stock-management", label: "Stock Movements", icon: ArrowRightLeft, adminOnly: true },
-  { href: "/users", label: "User Management", icon: Users, adminOnly: true },
-  { href: "/forecasting", label: "Forecasting", icon: LineChart, adminOnly: false },
-  { href: "/analysis", label: "Analysis", icon: Activity, adminOnly: true },
-];
-
-const bottomMenuItems = [
-    // We add profile here but hide it, so the Dropdown from the header is the main entry point
-    { href: "/profile", label: "Profile", icon: UserIcon, adminOnly: false, hidden: true },
-]
-
-interface AppSidebarProps {
-    currentUser: User | null;
-}
-
-export function AppSidebar({ currentUser }: AppSidebarProps) {
+export function AppSidebar({ currentUser }: { currentUser: User | null }) {
+  const t = useTranslations('Sidebar');
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
+  
+  const menuItems = [
+    { href: "/", label: t("dashboard"), icon: LayoutDashboard, adminOnly: false },
+    { href: "/products", label: t("products"), icon: Boxes, adminOnly: false },
+    { href: "/stock-management", label: t("stock_movements"), icon: ArrowRightLeft, adminOnly: true },
+    { href: "/users", label: t("user_management"), icon: Users, adminOnly: true },
+    { href: "/forecasting", label: t("forecasting"), icon: LineChart, adminOnly: false },
+    { href: "/analysis", label: t("analysis"), icon: Activity, adminOnly: true },
+  ];
+
+  const bottomMenuItems = [
+      { href: "/profile", label: "Profile", icon: UserIcon, adminOnly: false, hidden: true },
+  ]
 
   const visibleMenuItems = menuItems.filter(item => !item.adminOnly || isCurrentUserAdmin);
   const visibleBottomMenuItems = bottomMenuItems.filter(item => (!item.adminOnly || isCurrentUserAdmin) && !item.hidden);

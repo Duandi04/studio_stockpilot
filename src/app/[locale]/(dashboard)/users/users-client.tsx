@@ -640,4 +640,3 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
     </>
   );
 }
-

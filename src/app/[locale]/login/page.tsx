@@ -2,12 +2,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import {
-  signInWithEmailAndPassword,
-  sendPasswordResetEmail,
-} from 'firebase/auth';
-import type { FirebaseError } from 'firebase/app';
 import { useAuth, useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,8 +17,16 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Warehouse, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import {
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+} from 'firebase/auth';
+import type { FirebaseError } from 'firebase/app';
+import {useTranslations} from 'next-intl';
+import { useRouter } from '@/navigation';
 
 export default function LoginPage() {
+  const t = useTranslations('LoginPage');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -51,8 +53,8 @@ export default function LoginPage() {
     if (!auth) {
       toast({
         variant: 'destructive',
-        title: 'Auth not ready',
-        description: 'Firebase auth is not available, please try again.',
+        title: t('auth_not_ready_title'),
+        description: t('auth_not_ready_desc'),
       });
       setIsLoading(false);
       return;
@@ -67,9 +69,9 @@ export default function LoginPage() {
         firebaseError.code === 'auth/user-not-found' ||
         firebaseError.code === 'auth/wrong-password'
       ) {
-        setError('Invalid email or password. Please try again.');
+        setError(t('invalid_credentials_error'));
       } else {
-        setError('An unexpected error occurred. Please try again.');
+        setError(t('unexpected_error'));
         console.error('Login Error:', firebaseError);
       }
     } finally {
@@ -81,24 +83,24 @@ export default function LoginPage() {
     if (!email) {
       toast({
         variant: 'destructive',
-        title: 'Email Required',
-        description: 'Please enter your email to reset your password.',
+        title: t('email_required_title'),
+        description: t('email_required_desc'),
       });
       return;
     }
     if (!auth) {
       toast({
         variant: 'destructive',
-        title: 'Auth not ready',
-        description: 'Firebase auth is not available, please try again.',
+        title: t('auth_not_ready_title'),
+        description: t('auth_not_ready_desc'),
       });
       return;
     }
     try {
       await sendPasswordResetEmail(auth, email);
       toast({
-        title: 'Password Reset Email Sent',
-        description: 'Check your inbox for password reset instructions.',
+        title: t('password_reset_title'),
+        description: t('password_reset_desc'),
       });
     } catch (error: any) {
       toast({
@@ -125,22 +127,20 @@ export default function LoginPage() {
           <div className="flex justify-center items-center mb-4">
             <Warehouse className="w-8 h-8 text-primary" />
           </div>
-          <CardTitle className="text-2xl">Welcome to StockPilot</CardTitle>
-          <CardDescription>
-            Enter your credentials to access your account.
-          </CardDescription>
+          <CardTitle className="text-2xl">{t('title')}</CardTitle>
+          <CardDescription>{t('description')}</CardDescription>
         </CardHeader>
         <form onSubmit={handleLogin}>
           <CardContent className="space-y-4">
             {error && (
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Login Failed</AlertTitle>
+                <AlertTitle>{t('login_failed_title')}</AlertTitle>
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">{t('email_label')}</Label>
               <Input
                 id="email"
                 type="email"
@@ -152,14 +152,14 @@ export default function LoginPage() {
             </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{t('password_label')}</Label>
                 <Button
                   type="button"
                   variant="link"
                   className="px-0 h-auto text-xs"
                   onClick={handleForgotPassword}
                 >
-                  Forgot password?
+                  {t('forgot_password')}
                 </Button>
               </div>
               <div className="relative">
@@ -183,7 +183,7 @@ export default function LoginPage() {
                     <Eye className="h-4 w-4" />
                   )}
                   <span className="sr-only">
-                    {showPassword ? 'Hide password' : 'Show password'}
+                    {showPassword ? t('hide_password') : t('show_password')}
                   </span>
                 </Button>
               </div>
@@ -196,9 +196,7 @@ export default function LoginPage() {
               disabled={isLoading}
             >
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isLoading
-                ? 'Signing In...'
-                : 'Sign In'}
+              {isLoading ? t('signing_in_button') : t('sign_in_button')}
             </Button>
           </CardFooter>
         </form>
