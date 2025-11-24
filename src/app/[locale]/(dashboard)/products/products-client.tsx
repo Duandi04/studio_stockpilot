@@ -171,7 +171,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
         return [];
     }
     if (!stockMovements) {
-        return products.map(p => ({ ...p, stockLevel: 0, hasMovements: false }));
+        return products.map(p => ({ ...p, stockLevel: 0, hasMovements: false, description: p.description || '' }));
     }
 
     const stockLevels = new Map<string, number>();
@@ -502,4 +502,3 @@ export function ProductsClient({ products }: ProductsClientProps) {
     </>
   );
 }
-
