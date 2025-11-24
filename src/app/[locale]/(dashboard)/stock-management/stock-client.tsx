@@ -211,27 +211,27 @@ export function StockClient({
   const handleScanSuccess = (result: QrScanner.ScanResult | string) => {
     const scannedText = typeof result === 'string' ? result : result.data;
     
-    if (scannedText && typeof scannedText === 'string' && scannedText.trim()) {
-      const scannedBatchId = scannedText.trim();
-      const isValidBatch = batches.some(b => b.id === scannedBatchId && b.remainingQuantity > 0);
+    if (!scannedText || typeof scannedText !== 'string' || !scannedText.trim()) {
+        // Silently ignore empty or invalid scans
+        return;
+    }
+    
+    const scannedBatchId = scannedText.trim();
+    const isValidBatch = batches.some(b => b.id === scannedBatchId && b.remainingQuantity > 0);
 
-      if (isValidBatch) {
-        outgoingForm.setValue('batchId', scannedBatchId);
-        setIsScanning(false);
-        toast({
-          title: t('toast_scan_success_title'),
-          description: t('toast_scan_success_desc', { batchId: scannedBatchId.substring(0, 8) }),
-        });
-      } else {
-        toast({
-          variant: 'destructive',
-          title: t('toast_invalid_batch_title'),
-          description: t('toast_invalid_batch_desc'),
-        });
-      }
+    if (isValidBatch) {
+      outgoingForm.setValue('batchId', scannedBatchId);
+      setIsScanning(false);
+      toast({
+        title: t('toast_scan_success_title'),
+        description: t('toast_scan_success_desc', { batchId: scannedBatchId.substring(0, 8) }),
+      });
     } else {
-        // This handles cases where scanner returns empty or invalid results silently.
-        console.log("Scan returned an invalid result:", result);
+      toast({
+        variant: 'destructive',
+        title: t('toast_invalid_batch_title'),
+        description: t('toast_invalid_batch_desc'),
+      });
     }
   };
 
@@ -262,41 +262,64 @@ export function StockClient({
     });
     
     setIsCameraLoading(false);
+    setIsScanning(false);
   };
   
    useEffect(() => {
+    if (!isScanning) return;
+
     let qrScanner: QrScanner | null = null;
-    if (isScanning && videoRef.current) {
+    let stream: MediaStream | null = null;
+    let animationFrameId: number;
+
+    const startScanner = async () => {
+        if (!videoRef.current) return;
         setIsCameraLoading(true);
-        setHasCameraPermission(true); // Assume permission until an error says otherwise
+        setHasCameraPermission(true);
 
-        qrScanner = new QrScanner(
-            videoRef.current,
-            handleScanSuccess,
-            {
-                onDecodeError: handleScanError,
-                highlightScanRegion: true,
-                highlightCodeOutline: true,
-            }
-        );
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+            videoRef.current.srcObject = stream;
+            
+            // Wait for video to start playing to get dimensions
+            await videoRef.current.play();
+            setIsCameraLoading(false);
 
-        qrScanner.start()
-            .then(() => {
-                setIsCameraLoading(false);
-            })
-            .catch(err => {
-                handleScanError(err);
-                setIsCameraLoading(false);
-            });
-    }
+            qrScanner = new QrScanner(
+                videoRef.current,
+                handleScanSuccess,
+                {
+                    onDecodeError: (err) => {
+                        // Ignore common "No QR code found" errors to avoid spamming toast
+                        if (err.toLowerCase().includes('no qr code found')) return;
+                        handleScanError(err);
+                    },
+                    highlightScanRegion: true,
+                    highlightCodeOutline: true,
+                }
+            );
+            await qrScanner.start();
+
+        } catch (err) {
+            handleScanError(err);
+        }
+    };
+    
+    startScanner();
 
     return () => {
         if (qrScanner) {
             qrScanner.stop();
             qrScanner.destroy();
         }
-    }
-  }, [isScanning]);
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+        }
+        if (animationFrameId) {
+            cancelAnimationFrame(animationFrameId);
+        }
+    };
+}, [isScanning]);
 
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
