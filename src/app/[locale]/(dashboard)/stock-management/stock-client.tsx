@@ -1,11 +1,10 @@
 
 'use client';
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import QrScanner from 'react-qr-scanner';
 import {
   Card,
   CardContent,
@@ -48,7 +47,10 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { StockMovementsDataTable } from './stock-movements-data-table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import QrScanner from 'react-qr-scanner';
 import { useTranslations } from 'next-intl';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+
 
 interface StockClientProps {
   products: Product[];
@@ -81,6 +83,7 @@ export function StockClient({
   const [isScanning, setIsScanning] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+
   const incomingForm = useForm<z.infer<typeof incomingSchema>>({
     resolver: zodResolver(incomingSchema),
     defaultValues: { productId: '', quantity: 0 },
@@ -98,7 +101,8 @@ export function StockClient({
 
   const selectedBatchForOutgoing = batches.find(b => b.id === watchedOutgoingBatchId);
 
-  const onIncomingSubmit = async (data: z.infer<typeof incomingSchema>>) => {
+
+  const onIncomingSubmit = async (data: z.infer<typeof incomingSchema>) => {
     const user = auth.currentUser;
     if (!firestore || !user) {
       toast({
@@ -147,7 +151,7 @@ export function StockClient({
     }
   };
 
-  const onOutgoingSubmit = async (data: z.infer<typeof outgoingSchema>>) => {
+  const onOutgoingSubmit = async (data: z.infer<typeof outgoingSchema>) => {
     const user = auth.currentUser;
     if (!firestore || !user ) {
       toast({
@@ -199,53 +203,77 @@ export function StockClient({
       });
     }
   };
-  
-  const handleSafeScan = (result: any) => {
-    if (result && typeof result === 'object' && result.text && typeof result.text === 'string') {
-      const scannedBatchId = result.text.trim();
-      const isValidBatch = batches.some(b => b.id === scannedBatchId && b.remainingQuantity > 0);
 
-      if (isValidBatch) {
-        outgoingForm.setValue('batchId', scannedBatchId);
-        setIsScanning(false);
-        toast({
-          title: t('toast_scan_success_title'),
-          description: t('toast_scan_success_desc', { batchId: scannedBatchId.substring(0, 8) }),
-        });
-      } else {
-        toast({
-          variant: 'destructive',
-          title: t('toast_invalid_batch_title'),
-          description: t('toast_invalid_batch_desc'),
-        });
-      }
+  const handleSafeScan = (result: { text: string } | null) => {
+    // This is a defensive wrapper. The onScan prop can be called with null.
+    // We only proceed if we have a valid result with a text property.
+    if (result && result.text) {
+      handleScanSuccess(result.text);
+    }
+    // If result is null or doesn't have text, we do nothing.
+  };
+
+  const handleScanSuccess = (scannedText: string) => {
+    if (!scannedText || typeof scannedText !== 'string' || !scannedText.trim()) {
+        return; // Silently ignore empty or invalid scans
+    }
+    
+    const scannedBatchId = scannedText.trim();
+    const isValidBatch = batches.some(b => b.id === scannedBatchId && b.remainingQuantity > 0);
+
+    if (isValidBatch) {
+      outgoingForm.setValue('batchId', scannedBatchId);
+      setIsScanning(false);
+      toast({
+        title: t('toast_scan_success_title'),
+        description: t('toast_scan_success_desc', { batchId: scannedBatchId.substring(0, 8) }),
+      });
+    } else {
+      toast({
+        variant: 'destructive',
+        title: t('toast_invalid_batch_title'),
+        description: t('toast_invalid_batch_desc'),
+      });
     }
   };
 
+  const handleScanError = (error: any) => {
+    console.error('QR Scan Error:', error);
+    let title = t('toast_scan_error_title');
+    let description = t('toast_scan_error_desc');
 
-  const handleScanError = (err: any) => {
-    console.error(err);
-    // Don't show a toast for every failed scan attempt, as it can be noisy.
-    // Only log it for debugging.
+    if (error) {
+        if (error.name === 'NotAllowedError') {
+            title = t('toast_camera_denied_title');
+            description = t('toast_camera_denied_desc');
+        } else if (error.name === 'NotFoundError') {
+            title = t('toast_camera_not_found_title');
+            description = t('toast_camera_not_found_desc');
+        } else if (error.name === 'NotReadableError' || error.name === 'OverconstrainedError') {
+            title = t('toast_camera_start_error_title');
+            description = t('toast_camera_start_error_desc');
+        }
+    }
+    
+    toast({
+      variant: 'destructive',
+      title: title,
+      description: description,
+    });
   };
 
-
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-        // This is a workaround since react-qr-scanner doesn't expose a file scan API
-        // We'll need a different library to handle this properly if required.
-        // For now, this will trigger the scanner to re-evaluate if it's already running.
-    };
-    reader.readAsDataURL(file);
+    // The react-qr-scanner does not export a method for scanning images directly.
+    // We will need to use a different library or a custom implementation for this.
+    // For now, we will notify the user.
     toast({
-        variant: 'destructive',
-        title: t('toast_upload_scan_error_title'),
-        description: t('toast_upload_scan_error_desc'),
-    })
+      title: "Image Scan Not Implemented",
+      description: "Scanning from an image file is not yet supported with this scanner.",
+    });
+
   };
 
   const handleUploadClick = () => {
@@ -489,9 +517,9 @@ export function StockClient({
                     {t('scan_dialog_desc')}
                 </DialogDescription>
             </DialogHeader>
-            <div className="p-4 rounded-lg overflow-hidden relative aspect-square bg-muted">
+            <div className="p-4 rounded-lg overflow-hidden relative aspect-square bg-muted flex items-center justify-center">
                 {isScanning && (
-                   <QrScanner
+                    <QrScanner
                         onScan={handleSafeScan}
                         onError={handleScanError}
                         constraints={{
@@ -502,6 +530,7 @@ export function StockClient({
                         style={{ width: '100%', height: '100%' }}
                     />
                 )}
+                 <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
             </div>
              <input
               type="file"
@@ -526,3 +555,4 @@ export function StockClient({
     </div>
   );
 }
+
