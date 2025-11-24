@@ -1,4 +1,6 @@
 
+'use client';
+
 import { PageHeader } from '@/components/page-header';
 import { NotificationsClient } from './notifications-client';
 import { useTranslations } from 'next-intl';
