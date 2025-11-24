@@ -194,7 +194,17 @@
     "toast_auth_error_desc": "用户未通过身份验证或数据库不可用。",
     "toast_success_title": "个人资料已更新",
     "toast_success_desc": "您的个人资料信息已保存。",
-    "toast_failed_title": "更新失败"
+    "toast_failed_title": "更新失败",
+    "password": {
+      "card_title": "更改密码",
+      "card_desc": "在此处更新您的密码。更改后，您将被注销。",
+      "current_password_label": "当前密码",
+      "new_password_label": "新密码",
+      "confirm_password_label": "确认新密码",
+      "save_button": "更改密码",
+      "toast_success_title": "密码已更新",
+      "toast_failed_title": "密码更改失败"
+    }
   },
   "StockManagementPage": {
     "title": "库存变动",
@@ -384,5 +394,3 @@
     }
   }
 }
-
-    

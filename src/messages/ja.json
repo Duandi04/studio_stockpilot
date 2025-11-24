@@ -194,7 +194,17 @@
     "toast_auth_error_desc": "ユーザーが認証されていないか、データベースが利用できません。",
     "toast_success_title": "プロフィールが更新されました",
     "toast_success_desc": "プロフィール情報が保存されました。",
-    "toast_failed_title": "更新に失敗しました"
+    "toast_failed_title": "更新に失敗しました",
+    "password": {
+      "card_title": "パスワードを変更",
+      "card_desc": "ここでパスワードを更新します。変更後、ログアウトされます。",
+      "current_password_label": "現在のパスワード",
+      "new_password_label": "新しいパスワード",
+      "confirm_password_label": "新しいパスワードを確認",
+      "save_button": "パスワードを変更",
+      "toast_success_title": "パスワードが更新されました",
+      "toast_failed_title": "パスワードの変更に失敗しました"
+    }
   },
   "StockManagementPage": {
     "title": "在庫移動",
@@ -384,5 +394,3 @@
     }
   }
 }
-
-    

@@ -194,7 +194,17 @@
     "toast_auth_error_desc": "User not authenticated or database not available.",
     "toast_success_title": "Profile Updated",
     "toast_success_desc": "Your profile information has been saved.",
-    "toast_failed_title": "Update Failed"
+    "toast_failed_title": "Update Failed",
+    "password": {
+      "card_title": "Change Password",
+      "card_desc": "Update your password here. After changing, you will be logged out.",
+      "current_password_label": "Current Password",
+      "new_password_label": "New Password",
+      "confirm_password_label": "Confirm New Password",
+      "save_button": "Change Password",
+      "toast_success_title": "Password Updated",
+      "toast_failed_title": "Password Change Failed"
+    }
   },
   "StockManagementPage": {
     "title": "Stock Movements",
@@ -384,5 +394,3 @@
     }
   }
 }
-
-    

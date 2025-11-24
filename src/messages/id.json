@@ -194,7 +194,17 @@
     "toast_auth_error_desc": "Pengguna tidak terotentikasi atau database tidak tersedia.",
     "toast_success_title": "Profil Diperbarui",
     "toast_success_desc": "Informasi profil Anda telah disimpan.",
-    "toast_failed_title": "Gagal Memperbarui"
+    "toast_failed_title": "Gagal Memperbarui",
+    "password": {
+      "card_title": "Ubah Kata Sandi",
+      "card_desc": "Perbarui kata sandi Anda di sini. Setelah mengubah, Anda akan keluar.",
+      "current_password_label": "Kata Sandi Saat Ini",
+      "new_password_label": "Kata Sandi Baru",
+      "confirm_password_label": "Konfirmasi Kata Sandi Baru",
+      "save_button": "Ubah Kata Sandi",
+      "toast_success_title": "Kata Sandi Diperbarui",
+      "toast_failed_title": "Gagal Mengubah Kata Sandi"
+    }
   },
   "StockManagementPage": {
     "title": "Pergerakan Stok",
@@ -384,5 +394,3 @@
     }
   }
 }
-
-    
