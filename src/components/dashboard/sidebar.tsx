@@ -55,7 +55,7 @@ export function AppSidebar({ currentUser }: { currentUser: User | null }) {
       <SidebarHeader>
         <div className="flex items-center gap-2">
           <Warehouse className="w-6 h-6 text-primary" />
-          <h1 className="font-semibold text-lg text-foreground font-headline">StockPilot</h1>
+          <h1 className="font-semibold text-lg text-sidebar-foreground font-headline">StockPilot</h1>
         </div>
       </SidebarHeader>
       <SidebarMenu className="flex-1">
