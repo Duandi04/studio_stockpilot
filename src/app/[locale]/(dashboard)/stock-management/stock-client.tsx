@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -79,6 +79,9 @@ export function StockClient({
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isScanning, setIsScanning] = useState(false);
+  const [hasCameraPermission, setHasCameraPermission] = useState(true);
+  const videoRef = React.useRef<HTMLVideoElement>(null);
+
 
   const incomingForm = useForm<z.infer<typeof incomingSchema>>({
     resolver: zodResolver(incomingSchema),
@@ -129,11 +132,6 @@ export function StockClient({
         batchId: batchId,
         productionDate: data.productionDate,
         expiryDate: data.expiryDate,
-      });
-
-      batch.update(productDocRef, {
-        stockLevel: increment(data.quantity),
-        updatedAt: serverTimestamp(),
       });
 
       await batch.commit();
@@ -190,11 +188,6 @@ export function StockClient({
         userId: user.uid,
         batchId: data.batchId,
       });
-      
-      b.update(productDocRef, {
-        stockLevel: increment(-data.quantity),
-        updatedAt: serverTimestamp(),
-      });
 
       await b.commit();
       toast({
@@ -212,8 +205,9 @@ export function StockClient({
     }
   };
 
-  const handleScanSuccess = (result: any) => {
-    if (result && result.text) {
+  const handleScanSuccess = (result: { text: string } | null | undefined) => {
+    // Add a more robust check to ensure result and result.text are valid
+    if (result && typeof result === 'object' && result.text) {
       const scannedBatchId = result.text;
       const isValidBatch = batches.some(b => b.id === scannedBatchId && b.remainingQuantity > 0);
 
@@ -236,21 +230,47 @@ export function StockClient({
 
   const handleScanError = (error: any) => {
     console.error('QR Scan Error:', error);
-    if (error.name === 'NotAllowedError') {
-      toast({
-        variant: 'destructive',
-        title: t('toast_camera_denied_title'),
-        description: t('toast_camera_denied_desc'),
-      });
-    } else {
-      toast({
-        variant: 'destructive',
-        title: t('toast_scan_error_title'),
-        description: t('toast_scan_error_desc'),
-      });
+    // Gracefully handle cases where the scanner fails without a specific error name
+    let title = t('toast_scan_error_title');
+    let description = t('toast_scan_error_desc');
+
+    if (error) {
+        if (error.name === 'NotAllowedError') {
+            title = t('toast_camera_denied_title');
+            description = t('toast_camera_denied_desc');
+            setHasCameraPermission(false);
+        } else if (error.name === 'NotFoundError') {
+            title = 'Camera Not Found';
+            description = 'No camera was found on your device.';
+            setHasCameraPermission(false);
+        }
     }
+
+    toast({
+      variant: 'destructive',
+      title: title,
+      description: description,
+    });
     setIsScanning(false);
   };
+
+  useEffect(() => {
+    if (isScanning) {
+        setHasCameraPermission(true); // Reset permission assumption when opening dialog
+        const getCameraPermission = async () => {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                if (videoRef.current) {
+                    videoRef.current.srcObject = stream;
+                }
+                setHasCameraPermission(true);
+            } catch (err) {
+                handleScanError(err);
+            }
+        };
+        getCameraPermission();
+    }
+  }, [isScanning]);
 
   
   return (
@@ -492,15 +512,17 @@ export function StockClient({
                 </DialogDescription>
             </DialogHeader>
             <div className="p-4 rounded-lg overflow-hidden relative aspect-square">
-                 <QrScanner
-                    delay={300}
-                    onError={handleScanError}
-                    onScan={handleScanSuccess}
-                    style={{ width: '100%' }}
-                    constraints={{
-                        video: { facingMode: 'environment' }
-                    }}
-                 />
+                 {hasCameraPermission && isScanning && (
+                    <QrScanner
+                        delay={300}
+                        onError={handleScanError}
+                        onScan={handleScanSuccess}
+                        style={{ width: '100%' }}
+                        constraints={{
+                            video: { facingMode: 'environment' }
+                        }}
+                    />
+                 )}
                  <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
             </div>
              <Button variant="outline" onClick={() => setIsScanning(false)}>
