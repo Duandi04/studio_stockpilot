@@ -26,8 +26,21 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -40,8 +53,11 @@ import {
   Loader2,
   AlertCircle,
   Clock,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
-import type { StockMovement, Product } from '@/lib/types';
+import type { StockMovement, Product, User } from '@/lib/types';
 import { format, differenceInDays } from 'date-fns';
 import { cn } from '@/lib/utils';
 import {
@@ -55,6 +71,11 @@ import {
 } from '@/components/ui/dialog';
 import QRCode from 'qrcode.react';
 import { useTranslations } from 'next-intl';
+import { UserContext } from '@/context/user-context';
+import { useFirestore } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
+import { deleteDoc, doc } from 'firebase/firestore';
+import { StockMovementForm } from './stock-movement-form';
 
 // StockMovementDetailsDialog component
 function StockMovementDetailsDialog({
@@ -113,7 +134,6 @@ function StockMovementDetailsDialog({
             }
         }, 100);
 
-        // Timeout to prevent infinite loop
         setTimeout(() => {
             clearInterval(checkImageReady);
             if(isPrinting) {
@@ -182,14 +202,16 @@ function StockMovementDetailsDialog({
           <Button variant="outline" onClick={() => setOpen(false)}>
             {t('close_button')}
           </Button>
-          <Button onClick={handlePrintQr} disabled={isPrinting}>
-            {isPrinting ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-                <Printer className="mr-2 h-4 w-4" />
-            )}
-            {isPrinting ? t('printing_button') : t('print_button')}
-          </Button>
+          {movement.type === 'incoming' && (
+            <Button onClick={handlePrintQr} disabled={isPrinting}>
+              {isPrinting ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                  <Printer className="mr-2 h-4 w-4" />
+              )}
+              {isPrinting ? t('printing_button') : t('print_button')}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -205,6 +227,12 @@ export function StockMovementsDataTable({
   products: Product[];
 }) {
   const t = useTranslations("StockManagementPage.history_table");
+  const { currentUser } = React.useContext(UserContext);
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const isCurrentUserAdmin = currentUser?.role === 'Admin';
+  
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
     []
@@ -212,6 +240,7 @@ export function StockMovementsDataTable({
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = React.useState({});
+  const [movementToDelete, setMovementToDelete] = React.useState<MovementData | null>(null);
 
   const data = React.useMemo(() => {
     return movements.map((m) => ({
@@ -223,6 +252,25 @@ export function StockMovementsDataTable({
   }, [movements, products]);
 
   type MovementData = (typeof data)[0];
+
+  const handleDeleteMovement = async () => {
+    if (!movementToDelete || !firestore) return;
+    try {
+      await deleteDoc(doc(firestore, 'stock_movements', movementToDelete.id));
+      toast({
+        title: t('toast_delete_success_title'),
+        description: t('toast_delete_success_desc'),
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: t('toast_delete_error_title'),
+        description: error.message,
+      });
+    } finally {
+      setMovementToDelete(null);
+    }
+  };
 
   const columns: ColumnDef<MovementData>[] = React.useMemo(
     () => [
@@ -351,20 +399,47 @@ export function StockMovementsDataTable({
           const movement = row.original;
           return (
             <div className="text-right">
-              <StockMovementDetailsDialog
-                movement={movement}
-                products={products}
-              >
-                <Button variant="ghost" size="icon">
-                  <EyeIcon className="h-4 w-4" />
-                </Button>
-              </StockMovementDetailsDialog>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button aria-haspopup="true" size="icon" variant="ghost">
+                    <MoreHorizontal className="h-4 w-4" />
+                    <span className="sr-only">{t('toggle_menu')}</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>{t('actions_label')}</DropdownMenuLabel>
+                  <StockMovementDetailsDialog movement={movement} products={products}>
+                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                      <EyeIcon className="mr-2 h-4 w-4" />
+                      {t('action_view')}
+                    </DropdownMenuItem>
+                  </StockMovementDetailsDialog>
+                  {isCurrentUserAdmin && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <StockMovementForm mode="edit" movement={movement}>
+                        <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                          <Pencil className="mr-2 h-4 w-4" />
+                          {t('action_edit')}
+                        </DropdownMenuItem>
+                      </StockMovementForm>
+                      <DropdownMenuItem
+                        className="text-destructive"
+                        onClick={() => setMovementToDelete(movement)}
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        {t('action_delete')}
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           );
         },
       },
     ],
-    [products, t]
+    [products, t, isCurrentUserAdmin]
   );
 
   const table = useReactTable({
@@ -542,7 +617,30 @@ export function StockMovementsDataTable({
             </Button>
           </div>
         </div>
+         <AlertDialog
+            open={!!movementToDelete}
+            onOpenChange={(open) => !open && setMovementToDelete(null)}
+        >
+            <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>{t('delete_dialog_title')}</AlertDialogTitle>
+                <AlertDialogDescription>
+                 {t('delete_dialog_desc')}
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>{t('cancel_button')}</AlertDialogCancel>
+                <AlertDialogAction
+                onClick={handleDeleteMovement}
+                className="bg-destructive hover:bg-destructive/90"
+                >
+                {t('confirm_delete_button')}
+                </AlertDialogAction>
+            </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
       </CardContent>
     </Card>
   );
 }
+

@@ -180,7 +180,23 @@
     "title": "Stock Movements",
     "description": "Record incoming and outgoing stock batches, and view transaction history.",
     "access_denied_title": "Access Denied",
-    "access_denied_desc": "Viewing and managing global stock movements is restricted to Administrators.",
+    "access_denied_desc_view": "Viewing stock management is restricted to Administrators and Stock Managers.",
+    "access_denied_desc_manage": "Managing stock movements is restricted to Administrators.",
+    "edit_form": {
+      "edit_title": "Edit Stock Movement",
+      "edit_desc": "Editing details for transaction ID: {id}...",
+      "quantity_label": "Quantity",
+      "production_date_label": "Production Date",
+      "expiry_date_label": "Expiry Date",
+      "pick_date_placeholder": "Pick a date",
+      "cancel_button": "Cancel",
+      "save_changes_button": "Save Changes",
+      "toast_error_title": "Error",
+      "toast_auth_error_desc": "Database connection not found or user not authenticated.",
+      "toast_edit_success_title": "Transaction Updated",
+      "toast_edit_success_desc": "The stock movement record has been updated.",
+      "toast_update_error_title": "Update Failed"
+    },
     "client": {
       "tab_incoming": "Incoming Batch",
       "tab_outgoing": "Outgoing Batch",
@@ -256,9 +272,21 @@
       "status_expired": "Expired",
       "status_expires_in": "~{days}d left",
       "pending": "Pending...",
+      "toggle_menu": "Toggle menu",
+      "actions_label": "Actions",
+      "action_view": "View Details",
+      "action_edit": "Edit Transaction",
+      "action_delete": "Delete Transaction",
       "no_results": "No results.",
       "prev_button": "Previous",
-      "next_button": "Next"
+      "next_button": "Next",
+      "delete_dialog_title": "Delete Stock Movement?",
+      "delete_dialog_desc": "This action cannot be undone. This will permanently delete this stock movement record.",
+      "cancel_button": "Cancel",
+      "confirm_delete_button": "Delete",
+      "toast_delete_success_title": "Transaction Deleted",
+      "toast_delete_success_desc": "The stock movement record has been removed.",
+      "toast_delete_error_title": "Error Deleting Transaction"
     }
   },
   "UsersPage": {

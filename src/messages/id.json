@@ -180,7 +180,23 @@
     "title": "Pergerakan Stok",
     "description": "Catat batch stok masuk dan keluar, dan lihat riwayat transaksi.",
     "access_denied_title": "Akses Ditolak",
-    "access_denied_desc": "Melihat dan mengelola pergerakan stok global hanya untuk Administrator.",
+    "access_denied_desc_view": "Melihat manajemen stok hanya untuk Administrator dan Manajer Stok.",
+    "access_denied_desc_manage": "Mengelola pergerakan stok hanya untuk Administrator.",
+    "edit_form": {
+      "edit_title": "Edit Pergerakan Stok",
+      "edit_desc": "Mengedit detail untuk ID transaksi: {id}...",
+      "quantity_label": "Kuantitas",
+      "production_date_label": "Tanggal Produksi",
+      "expiry_date_label": "Tanggal Kedaluwarsa",
+      "pick_date_placeholder": "Pilih tanggal",
+      "cancel_button": "Batal",
+      "save_changes_button": "Simpan Perubahan",
+      "toast_error_title": "Eror",
+      "toast_auth_error_desc": "Koneksi database tidak ditemukan atau pengguna tidak terotentikasi.",
+      "toast_edit_success_title": "Transaksi Diperbarui",
+      "toast_edit_success_desc": "Catatan pergerakan stok telah diperbarui.",
+      "toast_update_error_title": "Gagal Memperbarui"
+    },
     "client": {
       "tab_incoming": "Batch Masuk",
       "tab_outgoing": "Batch Keluar",
@@ -256,9 +272,21 @@
       "status_expired": "Kedaluwarsa",
       "status_expires_in": "sisa ~{days} hari",
       "pending": "Tertunda...",
+      "toggle_menu": "Buka menu",
+      "actions_label": "Aksi",
+      "action_view": "Lihat Detail",
+      "action_edit": "Edit Transaksi",
+      "action_delete": "Hapus Transaksi",
       "no_results": "Tidak ada hasil.",
       "prev_button": "Sebelumnya",
-      "next_button": "Berikutnya"
+      "next_button": "Berikutnya",
+      "delete_dialog_title": "Hapus Pergerakan Stok?",
+      "delete_dialog_desc": "Tindakan ini tidak dapat dibatalkan. Ini akan menghapus catatan pergerakan stok ini secara permanen.",
+      "cancel_button": "Batal",
+      "confirm_delete_button": "Hapus",
+      "toast_delete_success_title": "Transaksi Dihapus",
+      "toast_delete_success_desc": "Catatan pergerakan stok telah dihapus.",
+      "toast_delete_error_title": "Eror Menghapus Transaksi"
     }
   },
   "UsersPage": {
