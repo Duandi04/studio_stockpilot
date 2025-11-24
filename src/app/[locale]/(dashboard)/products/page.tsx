@@ -14,8 +14,10 @@ import type { Product } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { PlusCircle } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 export default function ProductsPage() {
+  const t = useTranslations("ProductsPage");
   const firestore = useFirestore();
 
   const productsQuery = useMemoFirebase(
@@ -28,14 +30,14 @@ export default function ProductsPage() {
   return (
     <>
       <PageHeader
-        title="Products"
-        description="Manage your products and view their inventory levels."
+        title={t('title')}
+        description={t('description')}
       >
         <ProductForm mode="add">
            <Button size="sm" className="h-8 gap-1">
               <PlusCircle className="h-3.5 w-3.5" />
               <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                New Product
+                {t('new_product_button')}
               </span>
             </Button>
         </ProductForm>

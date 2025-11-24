@@ -7,16 +7,18 @@ import { ShieldAlert } from "lucide-react";
 import { useContext } from 'react';
 import { UserContext } from '@/context/user-context';
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTranslations } from "next-intl";
 
 export default function AnalysisPage() {
+    const t = useTranslations("AnalysisPage");
     const { currentUser } = useContext(UserContext);
 
     if (!currentUser) {
       return (
         <>
             <PageHeader
-                title="Stock Analysis"
-                description="Analyze product performance to identify fast and slow-moving items."
+                title={t('title')}
+                description={t('description')}
             />
             <div className="grid md:grid-cols-2 gap-6">
                 <Skeleton className="h-48 w-full" />
@@ -33,14 +35,14 @@ export default function AnalysisPage() {
         return (
             <>
                 <PageHeader
-                    title="Stock Analysis"
-                    description="Analyze product performance to identify fast and slow-moving items."
+                    title={t('title')}
+                    description={t('description')}
                 />
                 <Alert variant="destructive" className="max-w-2xl mx-auto">
                     <ShieldAlert className="h-4 w-4" />
-                    <AlertTitle>Access Denied</AlertTitle>
+                    <AlertTitle>{t('access_denied_title')}</AlertTitle>
                     <AlertDescription>
-                    Viewing stock analysis is restricted to Administrators.
+                    {t('access_denied_desc')}
                     </AlertDescription>
                 </Alert>
            </>
@@ -50,8 +52,8 @@ export default function AnalysisPage() {
   return (
     <>
       <PageHeader
-        title="Stock Analysis"
-        description="Analyze product performance to identify fast and slow-moving items."
+        title={t('title')}
+        description={t('description')}
       />
       <AnalysisClient />
     </>

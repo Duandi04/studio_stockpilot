@@ -30,6 +30,7 @@ import { useFirestore } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 const profileSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -40,6 +41,7 @@ const profileSchema = z.object({
 type ProfileFormData = z.infer<typeof profileSchema>;
 
 export default function ProfilePage() {
+  const t = useTranslations("ProfilePage");
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -71,8 +73,8 @@ export default function ProfilePage() {
     if (!currentUser || !firestore) {
       toast({
         variant: 'destructive',
-        title: 'Error',
-        description: 'User not authenticated or database not available.',
+        title: t('toast_error_title'),
+        description: t('toast_auth_error_desc'),
       });
       return;
     }
@@ -86,13 +88,13 @@ export default function ProfilePage() {
       });
 
       toast({
-        title: 'Profile Updated',
-        description: 'Your profile information has been saved.',
+        title: t('toast_success_title'),
+        description: t('toast_success_desc'),
       });
     } catch (error: any) {
       toast({
         variant: 'destructive',
-        title: 'Update Failed',
+        title: t('toast_failed_title'),
         description: error.message,
       });
     } finally {
@@ -103,16 +105,16 @@ export default function ProfilePage() {
   return (
     <>
       <PageHeader
-        title="My Profile"
-        description="View and edit your personal information."
+        title={t('title')}
+        description={t('description')}
       />
       <Card>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)}>
             <CardHeader>
-              <CardTitle>Personal Information</CardTitle>
+              <CardTitle>{t('card_title')}</CardTitle>
               <CardDescription>
-                Update your personal details here.
+                {t('card_desc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -121,8 +123,8 @@ export default function ProfilePage() {
                         <AvatarFallback>{getInitials()}</AvatarFallback>
                     </Avatar>
                     <div className="flex flex-col gap-2">
-                        <FormLabel>Profile Picture</FormLabel>
-                        <p className="text-xs text-muted-foreground">Avatar is generated based on your initials.</p>
+                        <FormLabel>{t('avatar_label')}</FormLabel>
+                        <p className="text-xs text-muted-foreground">{t('avatar_desc')}</p>
                     </div>
                 </FormItem>
               <div className="grid sm:grid-cols-2 gap-4">
@@ -131,7 +133,7 @@ export default function ProfilePage() {
                     name="firstName"
                     render={({ field }) => (
                         <FormItem>
-                        <FormLabel>First Name</FormLabel>
+                        <FormLabel>{t('firstname_label')}</FormLabel>
                         <FormControl>
                             <Input {...field} />
                         </FormControl>
@@ -144,7 +146,7 @@ export default function ProfilePage() {
                     name="lastName"
                     render={({ field }) => (
                         <FormItem>
-                        <FormLabel>Last Name</FormLabel>
+                        <FormLabel>{t('lastname_label')}</FormLabel>
                         <FormControl>
                             <Input {...field} />
                         </FormControl>
@@ -158,13 +160,13 @@ export default function ProfilePage() {
                 name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Email</FormLabel>
+                    <FormLabel>{t('email_label')}</FormLabel>
                     <FormControl>
                       <Input {...field} readOnly disabled />
                     </FormControl>
                     <FormMessage />
                     <p className="text-xs text-muted-foreground">
-                        Email address cannot be changed.
+                        {t('email_desc')}
                     </p>
                   </FormItem>
                 )}
@@ -173,7 +175,7 @@ export default function ProfilePage() {
             <CardFooter className="border-t px-6 py-4">
                 <Button type="submit" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                    Save Changes
+                    {t('save_button')}
                 </Button>
             </CardFooter>
           </form>

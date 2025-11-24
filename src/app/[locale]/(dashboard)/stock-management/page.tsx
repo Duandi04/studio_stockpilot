@@ -15,9 +15,10 @@ import { useMemo, useContext } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ShieldAlert } from 'lucide-react';
 import { UserContext } from '@/context/user-context';
-
+import { useTranslations } from 'next-intl';
 
 export default function StockMovementsPage() {
+  const t = useTranslations("StockManagementPage");
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
   
@@ -82,8 +83,8 @@ export default function StockMovementsPage() {
     return (
       <div className="container mx-auto p-4 sm:p-6">
         <PageHeader
-            title="Stock Movements"
-            description="Record incoming and outgoing stock batches, and view transaction history."
+            title={t('title')}
+            description={t('description')}
         />
         <Skeleton className="h-[600px] w-full" />
       </div>
@@ -94,14 +95,14 @@ export default function StockMovementsPage() {
     return (
      <div className="container mx-auto p-4 sm:p-6">
        <PageHeader
-         title="Stock Movements"
-         description="Record incoming and outgoing stock batches, and view transaction history."
+         title={t('title')}
+         description={t('description')}
        />
        <Alert variant="destructive" className="max-w-2xl mx-auto">
          <ShieldAlert className="h-4 w-4" />
-         <AlertTitle>Access Denied</AlertTitle>
+         <AlertTitle>{t('access_denied_title')}</AlertTitle>
          <AlertDescription>
-           Viewing and managing global stock movements is restricted to Administrators.
+           {t('access_denied_desc')}
          </AlertDescription>
        </Alert>
      </div>
@@ -112,8 +113,8 @@ export default function StockMovementsPage() {
     return (
       <div className="container mx-auto p-4 sm:p-6">
         <PageHeader
-          title="Stock Movements"
-          description="Record incoming and outgoing stock batches, and view transaction history."
+          title={t('title')}
+          description={t('description')}
         />
         <Skeleton className="h-[600px] w-full" />
       </div>
@@ -123,8 +124,8 @@ export default function StockMovementsPage() {
   return (
     <div className="container mx-auto p-4 sm:p-6">
         <PageHeader
-            title="Stock Movements"
-            description="Record incoming and outgoing stock batches, and view transaction history."
+            title={t('title')}
+            description={t('description')}
         />
         <StockClient
             products={products ?? []}

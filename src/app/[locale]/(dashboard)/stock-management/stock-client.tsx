@@ -48,7 +48,7 @@ import { format } from 'date-fns';
 import { StockMovementsDataTable } from './stock-movements-data-table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import QrScanner from 'react-qr-scanner';
-
+import { useTranslations } from 'next-intl';
 
 interface StockClientProps {
   products: Product[];
@@ -74,6 +74,7 @@ export function StockClient({
   batches,
   movements,
 }: StockClientProps) {
+  const t = useTranslations("StockManagementPage.client");
   const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -102,8 +103,8 @@ export function StockClient({
     if (!firestore || !user) {
       toast({
         variant: 'destructive',
-        title: 'Missing Information',
-        description: 'User or database not available. Please try again.',
+        title: t('toast_missing_info_title'),
+        description: t('toast_missing_info_desc'),
       });
       return;
     }
@@ -138,15 +139,15 @@ export function StockClient({
       await batch.commit();
 
       toast({
-        title: 'Batch Saved',
-        description: 'Incoming stock has been recorded.',
+        title: t('toast_incoming_success_title'),
+        description: t('toast_incoming_success_desc'),
       });
-      incomingForm.reset({ productId: '', quantity: 0 });
+      incomingForm.reset({ productId: '', quantity: 0, productionDate: undefined, expiryDate: undefined });
     } catch (error: any) {
       console.error(error);
       toast({
         variant: 'destructive',
-        title: 'Save Failed',
+        title: t('toast_save_failed_title'),
         description: error.message,
       });
     }
@@ -157,8 +158,8 @@ export function StockClient({
     if (!firestore || !user ) {
       toast({
         variant: 'destructive',
-        title: 'Missing Information',
-        description: 'User or database not available. Please try again.',
+        title: t('toast_missing_info_title'),
+        description: t('toast_missing_info_desc'),
       });
       return;
     }
@@ -170,7 +171,7 @@ export function StockClient({
     if (!batchToUpdate || data.quantity > batchToUpdate.remainingQuantity) {
       outgoingForm.setError('quantity', {
         type: 'manual',
-        message: `Quantity cannot exceed remaining stock of ${batchToUpdate?.remainingQuantity || 0}.`,
+        message: t('quantity_error_message', { quantity: batchToUpdate?.remainingQuantity || 0 }),
       });
       return;
     }
@@ -197,22 +198,22 @@ export function StockClient({
 
       await b.commit();
       toast({
-        title: 'Batch Saved',
-        description: 'Outgoing stock has been recorded.',
+        title: t('toast_outgoing_success_title'),
+        description: t('toast_outgoing_success_desc'),
       });
       outgoingForm.reset({ batchId: '', quantity: 0 });
     } catch (error: any) {
       console.error(error);
       toast({
         variant: 'destructive',
-        title: 'Save Failed',
+        title: t('toast_save_failed_title'),
         description: error.message,
       });
     }
   };
 
   const handleScanSuccess = (result: any) => {
-    if (result) {
+    if (result && result.text) {
       const scannedBatchId = result.text;
       const isValidBatch = batches.some(b => b.id === scannedBatchId && b.remainingQuantity > 0);
 
@@ -220,14 +221,14 @@ export function StockClient({
         outgoingForm.setValue('batchId', scannedBatchId);
         setIsScanning(false);
         toast({
-          title: 'Scan Successful',
-          description: `Batch ID: ${scannedBatchId.substring(0, 8)}... populated.`,
+          title: t('toast_scan_success_title'),
+          description: t('toast_scan_success_desc', { batchId: scannedBatchId.substring(0, 8) }),
         });
       } else {
         toast({
           variant: 'destructive',
-          title: 'Invalid Batch',
-          description: 'The scanned QR code does not correspond to a valid batch with available stock.',
+          title: t('toast_invalid_batch_title'),
+          description: t('toast_invalid_batch_desc'),
         });
       }
     }
@@ -238,14 +239,14 @@ export function StockClient({
     if (error.name === 'NotAllowedError') {
       toast({
         variant: 'destructive',
-        title: 'Camera Access Denied',
-        description: 'Please grant camera permission in your browser settings.',
+        title: t('toast_camera_denied_title'),
+        description: t('toast_camera_denied_desc'),
       });
     } else {
       toast({
         variant: 'destructive',
-        title: 'Scan Error',
-        description: 'Could not scan the QR code. Please try again.',
+        title: t('toast_scan_error_title'),
+        description: t('toast_scan_error_desc'),
       });
     }
     setIsScanning(false);
@@ -256,17 +257,17 @@ export function StockClient({
     <div className="space-y-6">
       <Tabs defaultValue="incoming">
         <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="incoming">Incoming Batch</TabsTrigger>
-            <TabsTrigger value="outgoing">Outgoing Batch</TabsTrigger>
+            <TabsTrigger value="incoming">{t('tab_incoming')}</TabsTrigger>
+            <TabsTrigger value="outgoing">{t('tab_outgoing')}</TabsTrigger>
         </TabsList>
         <TabsContent value="incoming">
           <Card>
             <Form {...incomingForm}>
               <form onSubmit={incomingForm.handleSubmit(onIncomingSubmit)}>
                 <CardHeader>
-                  <CardTitle>Record Incoming Stock</CardTitle>
+                  <CardTitle>{t('incoming_title')}</CardTitle>
                   <CardDescription>
-                    Log a new batch of items arriving in your inventory. A new batch ID (and QR code) will be generated.
+                    {t('incoming_desc')}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -275,11 +276,11 @@ export function StockClient({
                     name="productId"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Product</FormLabel>
+                        <FormLabel>{t('product_label')}</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
-                              <SelectValue placeholder="Select a product" />
+                              <SelectValue placeholder={t('product_placeholder')} />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
@@ -299,7 +300,7 @@ export function StockClient({
                     name="quantity"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Quantity</FormLabel>
+                        <FormLabel>{t('quantity_label')}</FormLabel>
                         <FormControl>
                           <Input type="number" placeholder="0" {...field} />
                         </FormControl>
@@ -313,7 +314,7 @@ export function StockClient({
                       name="productionDate"
                       render={({ field }) => (
                         <FormItem className="flex flex-col">
-                          <FormLabel>Production Date</FormLabel>
+                          <FormLabel>{t('production_date_label')}</FormLabel>
                           <Popover>
                             <PopoverTrigger asChild>
                               <FormControl>
@@ -327,7 +328,7 @@ export function StockClient({
                                   {field.value ? (
                                     format(field.value, "PPP")
                                   ) : (
-                                    <span>Pick a date</span>
+                                    <span>{t('pick_date_placeholder')}</span>
                                   )}
                                   <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                                 </Button>
@@ -351,7 +352,7 @@ export function StockClient({
                       name="expiryDate"
                       render={({ field }) => (
                         <FormItem className="flex flex-col">
-                          <FormLabel>Expiry Date</FormLabel>
+                          <FormLabel>{t('expiry_date_label')}</FormLabel>
                           <Popover>
                             <PopoverTrigger asChild>
                               <FormControl>
@@ -365,7 +366,7 @@ export function StockClient({
                                   {field.value ? (
                                     format(field.value, "PPP")
                                   ) : (
-                                    <span>Pick a date</span>
+                                    <span>{t('pick_date_placeholder')}</span>
                                   )}
                                   <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                                 </Button>
@@ -388,7 +389,7 @@ export function StockClient({
                   <div className="flex items-center gap-4 pt-4">
                     <QrCodeIcon className="w-24 h-24 text-muted-foreground" />
                     <p className="text-sm text-muted-foreground">
-                      A unique QR code for this batch will be generated upon saving.
+                      {t('qr_code_desc')}
                     </p>
                   </div>
                 </CardContent>
@@ -397,7 +398,7 @@ export function StockClient({
                     {incomingForm.formState.isSubmitting && (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     )}
-                    Save Incoming Batch
+                    {t('save_incoming_button')}
                   </Button>
                 </CardFooter>
               </form>
@@ -409,10 +410,9 @@ export function StockClient({
             <Form {...outgoingForm}>
               <form onSubmit={outgoingForm.handleSubmit(onOutgoingSubmit)}>
                 <CardHeader>
-                  <CardTitle>Record Outgoing Stock</CardTitle>
+                  <CardTitle>{t('outgoing_title')}</CardTitle>
                   <CardDescription>
-                    Log items leaving your inventory. Scan or select a batch to
-                    begin.
+                    {t('outgoing_desc')}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -421,12 +421,12 @@ export function StockClient({
                     name="batchId"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Product Batch</FormLabel>
+                        <FormLabel>{t('batch_label')}</FormLabel>
                         <div className="flex gap-2">
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
-                              <SelectValue placeholder="Scan QR or select a batch" />
+                              <SelectValue placeholder={t('batch_placeholder')} />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
@@ -437,8 +437,8 @@ export function StockClient({
                               if (b.remainingQuantity <= 0) return null;
                               return (
                                 <SelectItem key={b.id} value={b.id}>
-                                  {product?.name} - Batch: {b.id.substring(0, 8)}...
-                                  (Qty: {b.remainingQuantity})
+                                  {product?.name} - {t('batch_item_id', { id: b.id.substring(0, 8) })}
+                                  ({t('batch_item_qty', { quantity: b.remainingQuantity })})
                                 </SelectItem>
                               );
                             })}
@@ -458,7 +458,7 @@ export function StockClient({
                     name="quantity"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Quantity</FormLabel>
+                        <FormLabel>{t('quantity_label')}</FormLabel>
                         <FormControl>
                           <Input type="number" placeholder="0" {...field} 
                             max={selectedBatchForOutgoing?.remainingQuantity}
@@ -474,7 +474,7 @@ export function StockClient({
                     {outgoingForm.formState.isSubmitting && (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     )}
-                    Save Outgoing Stock
+                    {t('save_outgoing_button')}
                   </Button>
                 </CardFooter>
               </form>
@@ -486,9 +486,9 @@ export function StockClient({
       <Dialog open={isScanning} onOpenChange={setIsScanning}>
         <DialogContent className="max-w-md">
             <DialogHeader>
-                <DialogTitle>Scan Batch QR Code</DialogTitle>
+                <DialogTitle>{t('scan_dialog_title')}</DialogTitle>
                 <DialogDescription>
-                    Position the QR code within the frame to scan it.
+                    {t('scan_dialog_desc')}
                 </DialogDescription>
             </DialogHeader>
             <div className="p-4 rounded-lg overflow-hidden relative aspect-square">
@@ -505,7 +505,7 @@ export function StockClient({
             </div>
              <Button variant="outline" onClick={() => setIsScanning(false)}>
                 <X className="mr-2 h-4 w-4" />
-                Cancel
+                {t('cancel_button')}
             </Button>
         </DialogContent>
       </Dialog>

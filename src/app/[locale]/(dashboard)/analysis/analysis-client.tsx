@@ -22,6 +22,7 @@ import { collection } from "firebase/firestore";
 import type { Product, StockMovement } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserContext } from "@/context/user-context";
+import { useTranslations } from "next-intl";
 
 // Define a simple threshold for classification
 const FAST_MOVING_THRESHOLD = 5; // More than 5 "outgoing" movements
@@ -32,6 +33,7 @@ type AnalyzedProduct = Product & {
 };
 
 export function AnalysisClient() {
+  const t = useTranslations("AnalysisPage");
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
   const isCurrentUserAdmin = currentUser?.role === 'Admin';
@@ -105,8 +107,8 @@ export function AnalysisClient() {
     <div className="grid md:grid-cols-2 gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>Fast-Moving Stock</CardTitle>
-          <CardDescription>Products with high sales volume.</CardDescription>
+          <CardTitle>{t('fast_moving_title')}</CardTitle>
+          <CardDescription>{t('fast_moving_desc')}</CardDescription>
         </CardHeader>
         <CardContent>
           <ProductTable products={fastMoving} />
@@ -114,9 +116,9 @@ export function AnalysisClient() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Slow-Moving Stock</CardTitle>
+          <CardTitle>{t('slow_moving_title')}</CardTitle>
           <CardDescription>
-            Products with low sales volume. Consider markdowns or promotions.
+            {t('slow_moving_desc')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -128,10 +130,11 @@ export function AnalysisClient() {
 }
 
 function ProductTable({ products }: { products: AnalyzedProduct[] }) {
+  const t = useTranslations("AnalysisPage");
   if (products.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        No products in this category.
+        {t('no_products')}
       </p>
     );
   }
@@ -140,8 +143,8 @@ function ProductTable({ products }: { products: AnalyzedProduct[] }) {
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Product</TableHead>
-          <TableHead className="text-right">Units Sold</TableHead>
+          <TableHead>{t('table_product')}</TableHead>
+          <TableHead className="text-right">{t('table_units_sold')}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>

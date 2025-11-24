@@ -14,9 +14,10 @@ import { ShieldAlert } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useContext } from 'react';
 import { UserContext } from '@/context/user-context';
-
+import { useTranslations } from 'next-intl';
 
 export default function UsersPage() {
+  const t = useTranslations("UsersPage");
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
   
@@ -33,8 +34,8 @@ export default function UsersPage() {
      return (
         <>
             <PageHeader
-            title="User Management"
-            description="Manage user accounts and their roles in the system."
+            title={t('title')}
+            description={t('description')}
             />
             <Skeleton className="h-[400px] w-full" />
         </>
@@ -46,15 +47,14 @@ export default function UsersPage() {
     return (
       <>
         <PageHeader
-          title="User Management"
-          description="Manage user accounts and their roles in the system."
+          title={t('title')}
+          description={t('description')}
         />
         <Alert variant="destructive" className="max-w-md mx-auto">
           <ShieldAlert className="h-4 w-4" />
-          <AlertTitle>Access Denied</AlertTitle>
+          <AlertTitle>{t('access_denied_title')}</AlertTitle>
           <AlertDescription>
-            You do not have permission to view this page. Please contact an
-            administrator.
+            {t('access_denied_desc')}
           </AlertDescription>
         </Alert>
       </>
@@ -64,8 +64,8 @@ export default function UsersPage() {
   return (
     <>
       <PageHeader
-        title="User Management"
-        description="Manage user accounts and their roles in the system."
+        title={t('title')}
+        description={t('description')}
       />
       <UsersClient users={allUsers ?? []} currentUser={currentUser!} />
     </>

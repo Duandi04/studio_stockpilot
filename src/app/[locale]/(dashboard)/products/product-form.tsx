@@ -35,6 +35,7 @@ import { Input } from '@/components/ui/input';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Product } from '@/lib/types';
+import { useTranslations } from 'next-intl';
 
 const productSchema = z.object({
   name: z.string().min(1, 'Product name is required.'),
@@ -57,6 +58,7 @@ export function ProductForm({
   product,
   children,
 }: ProductFormProps) {
+  const t = useTranslations("ProductsPage.form");
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const firestore = useFirestore();
@@ -93,8 +95,8 @@ export function ProductForm({
     if (!firestore || !auth?.currentUser) {
       toast({
         variant: 'destructive',
-        title: 'Error',
-        description: 'Database connection not found or user not authenticated.',
+        title: t('toast_error_title'),
+        description: t('toast_auth_error_desc'),
       });
       return;
     }
@@ -126,15 +128,15 @@ export function ProductForm({
       });
 
       toast({
-        title: 'Success',
-        description: `Product "${data.name}" has been added.`,
+        title: t('toast_add_success_title'),
+        description: t('toast_add_success_desc', { name: data.name }),
       });
       setOpen(false);
     } catch (error: any) {
       console.error('Failed to save product:', error);
       toast({
         variant: 'destructive',
-        title: 'Error saving product',
+        title: t('toast_save_error_title'),
         description: error.message,
       });
     }
@@ -153,15 +155,15 @@ export function ProductForm({
             updatedAt: serverTimestamp(),
         });
          toast({
-            title: 'Success',
-            description: `Product "${data.name}" has been updated.`,
+            title: t('toast_edit_success_title'),
+            description: t('toast_edit_success_desc', { name: data.name }),
         });
         setOpen(false);
       } catch (error: any) {
         console.error('Failed to update product:', error);
         toast({
             variant: 'destructive',
-            title: 'Error updating product',
+            title: t('toast_update_error_title'),
             description: error.message,
         });
       }
@@ -172,11 +174,11 @@ export function ProductForm({
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{mode === 'add' ? 'Add New Product' : 'Edit Product'}</DialogTitle>
+          <DialogTitle>{mode === 'add' ? t('add_title') : t('edit_title')}</DialogTitle>
           <DialogDescription>
             {mode === 'add'
-              ? 'Fill in the details below to add a new product to your inventory.'
-              : `Editing details for ${product?.name}.`}
+              ? t('add_desc')
+              : t('edit_desc', { name: product?.name })}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -186,9 +188,9 @@ export function ProductForm({
               name="name"
               render={({ field }) => (
                   <FormItem>
-                  <FormLabel>Name</FormLabel>
+                  <FormLabel>{t('name_label')}</FormLabel>
                   <FormControl>
-                      <Input placeholder="e.g., Industrial Gearbox" {...field} />
+                      <Input placeholder={t('name_placeholder')} {...field} />
                   </FormControl>
                   <FormMessage />
                   </FormItem>
@@ -212,9 +214,9 @@ export function ProductForm({
               name="category"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Category</FormLabel>
+                  <FormLabel>{t('category_label')}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Machinery Parts" {...field} />
+                    <Input placeholder={t('category_placeholder')} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -227,7 +229,7 @@ export function ProductForm({
                 name="safetyStock"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Safety Stock</FormLabel>
+                    <FormLabel>{t('safety_stock_label')}</FormLabel>
                     <FormControl>
                       <Input type="number" {...field} />
                     </FormControl>
@@ -240,9 +242,9 @@ export function ProductForm({
                 name="unit"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Unit</FormLabel>
+                    <FormLabel>{t('unit_label')}</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g., pcs, kg" {...field} />
+                      <Input placeholder={t('unit_placeholder')} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -256,13 +258,13 @@ export function ProductForm({
                 variant="outline"
                 onClick={() => setOpen(false)}
               >
-                Cancel
+                {t('cancel_button')}
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting && (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 )}
-                {mode === 'add' ? 'Save Product' : 'Save Changes'}
+                {mode === 'add' ? t('save_button') : t('save_changes_button')}
               </Button>
             </DialogFooter>
           </form>

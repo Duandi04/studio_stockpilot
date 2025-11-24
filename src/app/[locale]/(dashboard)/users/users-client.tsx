@@ -85,6 +85,7 @@ import {
 import type { User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { useTranslations } from 'next-intl';
 
 interface UsersClientProps {
   users: User[];
@@ -106,6 +107,7 @@ type UserEditFormData = z.infer<typeof userEditSchema>;
 
 
 function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', user?: User, children: React.ReactNode }) {
+  const t = useTranslations("UsersPage.form");
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -117,21 +119,23 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
   });
 
   useEffect(() => {
-    if (mode === 'edit' && user) {
-        form.reset({
-            firstName: user.firstName,
-            lastName: user.lastName,
-            email: user.email,
-            role: user.role,
-        });
-    } else {
-        form.reset({
-            firstName: '',
-            lastName: '',
-            email: '',
-            password: '',
-            role: 'Employee',
-        });
+    if (open) {
+        if (mode === 'edit' && user) {
+            form.reset({
+                firstName: user.firstName,
+                lastName: user.lastName,
+                email: user.email,
+                role: user.role,
+            });
+        } else {
+            form.reset({
+                firstName: '',
+                lastName: '',
+                email: '',
+                password: '',
+                role: 'Employee',
+            });
+        }
     }
   }, [open, mode, user, form]);
 
@@ -147,7 +151,7 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
   
   const handleAddUser = async (data: UserFormData) => {
     if (!auth || !firestore) {
-      toast({ variant: 'destructive', title: 'Firebase not initialized.' });
+      toast({ variant: 'destructive', title: t('toast_firebase_error') });
       return;
     }
     try {
@@ -167,14 +171,14 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
       });
 
       toast({
-        title: 'User Created',
-        description: `Account for ${data.email} has been successfully created.`,
+        title: t('toast_add_success_title'),
+        description: t('toast_add_success_desc', { email: data.email }),
       });
       setOpen(false);
     } catch (error: any) {
       toast({
         variant: 'destructive',
-        title: 'Error creating user',
+        title: t('toast_add_error_title'),
         description: error.message,
       });
     }
@@ -182,7 +186,7 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
   
   const handleEditUser = async (data: UserEditFormData) => {
     if (!firestore || !user) {
-        toast({ variant: 'destructive', title: 'Error', description: 'User or database not available.' });
+        toast({ variant: 'destructive', title: t('toast_edit_error_title'), description: t('toast_edit_error_desc') });
         return;
     }
     try {
@@ -192,10 +196,10 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
             lastName: data.lastName,
             role: data.role,
         });
-        toast({ title: 'User Updated', description: 'User information has been saved.' });
+        toast({ title: t('toast_edit_success_title'), description: t('toast_edit_success_desc') });
         setOpen(false);
     } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
+        toast({ variant: 'destructive', title: t('toast_edit_failed_title'), description: error.message });
     }
   }
 
@@ -205,9 +209,9 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{mode === 'add' ? 'Add New User' : 'Edit User'}</DialogTitle>
+          <DialogTitle>{mode === 'add' ? t('add_title') : t('edit_title')}</DialogTitle>
           <DialogDescription>
-            {mode === 'add' ? 'Create a new user account and assign them a role.' : `Editing profile for ${user?.email}`}
+            {mode === 'add' ? t('add_desc') : t('edit_desc', { email: user?.email })}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -218,7 +222,7 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
                 name="firstName"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>First Name</FormLabel>
+                    <FormLabel>{t('firstname_label')}</FormLabel>
                     <FormControl>
                       <Input {...field} />
                     </FormControl>
@@ -231,7 +235,7 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
                 name="lastName"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Last Name</FormLabel>
+                    <FormLabel>{t('lastname_label')}</FormLabel>
                     <FormControl>
                       <Input {...field} />
                     </FormControl>
@@ -245,7 +249,7 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email</FormLabel>
+                  <FormLabel>{t('email_label')}</FormLabel>
                   <FormControl>
                     <Input type="email" {...field} readOnly={mode === 'edit'}/>
                   </FormControl>
@@ -259,7 +263,7 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
                 name="password"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Password</FormLabel>
+                    <FormLabel>{t('password_label')}</FormLabel>
                     <FormControl>
                         <Input type="password" {...field} />
                     </FormControl>
@@ -273,17 +277,17 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
               name="role"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Role</FormLabel>
+                  <FormLabel>{t('role_label')}</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select a role" />
+                        <SelectValue placeholder={t('role_placeholder')} />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="Employee">Employee</SelectItem>
-                      <SelectItem value="Stock Manager">Stock Manager</SelectItem>
-                      <SelectItem value="Admin">Admin</SelectItem>
+                      <SelectItem value="Employee">{t('role_employee')}</SelectItem>
+                      <SelectItem value="Stock Manager">{t('role_manager')}</SelectItem>
+                      <SelectItem value="Admin">{t('role_admin')}</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage />
@@ -291,10 +295,10 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
               )}
             />
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t('cancel_button')}</Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                {mode === 'add' ? 'Create User' : 'Save Changes'}
+                {mode === 'add' ? t('create_button') : t('save_button')}
               </Button>
             </DialogFooter>
           </form>
@@ -305,6 +309,7 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
 }
 
 function UserDetailsDialog({ user, children }: { user: User | null; children: React.ReactNode }) {
+    const t = useTranslations("UsersPage.details_dialog");
     const [open, setOpen] = useState(false);
     
     if (!user) return null;
@@ -318,7 +323,7 @@ function UserDetailsDialog({ user, children }: { user: User | null; children: Re
             <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>User Details</DialogTitle>
+                    <DialogTitle>{t('title')}</DialogTitle>
                 </DialogHeader>
                 <div className="flex flex-col items-center gap-4 pt-4">
                      <Avatar className="h-24 w-24">
@@ -331,10 +336,10 @@ function UserDetailsDialog({ user, children }: { user: User | null; children: Re
                     </div>
                 </div>
                  <div className="text-sm text-muted-foreground space-y-1 mt-4">
-                    <p><strong>User ID:</strong> <span className="font-mono text-xs">{user.id}</span></p>
+                    <p><strong>{t('user_id')}:</strong> <span className="font-mono text-xs">{user.id}</span></p>
                  </div>
                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setOpen(false)}>Close</Button>
+                    <Button variant="outline" onClick={() => setOpen(false)}>{t('close_button')}</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -342,6 +347,7 @@ function UserDetailsDialog({ user, children }: { user: User | null; children: Re
 }
 
 export function UsersClient({ users, currentUser }: UsersClientProps) {
+  const t = useTranslations("UsersPage.list");
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const firestore = useFirestore();
@@ -360,8 +366,8 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
     deleteDoc(docRef)
       .then(() => {
         toast({
-          title: 'User Deleted',
-          description: `User profile for ${userToDelete.email} has been deleted from Firestore.`,
+          title: t('toast_delete_success_title'),
+          description: t('toast_delete_success_desc', { email: userToDelete.email }),
         });
       })
       .catch((serverError) => {
@@ -383,7 +389,7 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
         accessorFn: row => `${row.firstName} ${row.lastName}`,
         header: ({ column }) => (
           <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
-            Name
+            {t('header_name')}
           </Button>
         ),
         cell: ({ row }) => (
@@ -399,7 +405,7 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
         accessorKey: 'email',
         header: ({ column }) => (
           <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
-            Email
+            {t('header_email')}
           </Button>
         ),
     },
@@ -407,7 +413,7 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
         accessorKey: 'role',
         header: ({ column }) => (
           <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
-            Role
+            {t('header_role')}
           </Button>
         ),
         cell: ({ row }) => (
@@ -434,21 +440,21 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
                           disabled={user.id === currentUser.id}
                         >
                           <MoreHorizontal className="h-4 w-4" />
-                          <span className="sr-only">Toggle menu</span>
+                          <span className="sr-only">{t('toggle_menu')}</span>
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <DropdownMenuLabel>{t('actions_label')}</DropdownMenuLabel>
                         <UserDetailsDialog user={user}>
                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                                 <EyeIcon className="mr-2 h-4 w-4" />
-                                View Details
+                                {t('action_view')}
                             </DropdownMenuItem>
                         </UserDetailsDialog>
                         <UserForm mode="edit" user={user}>
                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                                 <Pencil className="mr-2 h-4 w-4" />
-                                Edit
+                                {t('action_edit')}
                             </DropdownMenuItem>
                         </UserForm>
                         <DropdownMenuItem
@@ -456,7 +462,7 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
                           onClick={() => setUserToDelete(user)}
                         >
                           <Trash2 className="mr-2 h-4 w-4" />
-                          Delete
+                          {t('action_delete')}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -464,7 +470,7 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
             )
         }
     }
-  ], [currentUser.id]);
+  ], [currentUser.id, t]);
 
   const table = useReactTable({
     data: users,
@@ -487,15 +493,15 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>User Accounts</CardTitle>
+          <CardTitle>{t('title')}</CardTitle>
           <CardDescription>
-            A list of all users in the system.
+            {t('description')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-between py-4">
             <Input
-              placeholder="Search by name or email..."
+              placeholder={t('search_placeholder')}
               value={globalFilter ?? ''}
               onChange={(event) => setGlobalFilter(event.target.value)}
               className="max-w-sm"
@@ -505,14 +511,14 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
                     <Button size="sm" className="h-9 gap-1">
                         <PlusCircle className="h-3.5 w-3.5" />
                         <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                            Add User
+                            {t('add_user_button')}
                         </span>
                     </Button>
                 </UserForm>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="outline" className="ml-auto">
-                        <Filter className="mr-2 h-4 w-4" /> Role
+                        <Filter className="mr-2 h-4 w-4" /> {t('filter_role_button')}
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
@@ -520,7 +526,7 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
                         checked={!table.getColumn('role')?.getFilterValue()}
                         onCheckedChange={() => table.getColumn('role')?.setFilterValue(undefined)}
                         >
-                        All
+                        {t('filter_all')}
                         </DropdownMenuCheckboxItem>
                         {['Admin', 'Stock Manager', 'Employee'].map(role => (
                             <DropdownMenuCheckboxItem
@@ -583,7 +589,7 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
                       colSpan={columns.length}
                       className="h-24 text-center"
                     >
-                      No results.
+                      {t('no_results')}
                     </TableCell>
                   </TableRow>
                 )}
@@ -597,7 +603,7 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
             >
-              Previous
+              {t('prev_button')}
             </Button>
             <Button
               variant="outline"
@@ -605,7 +611,7 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
             >
-              Next
+              {t('next_button')}
             </Button>
           </div>
         </CardContent>
@@ -616,23 +622,20 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogTitle>{t('delete_dialog_title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete the user profile for{' '}
-              <strong>{userToDelete?.email}</strong> from the database. The
-              user will no longer be able to log in with these credentials. This
-              action cannot be undone.
+              {t('delete_dialog_desc', { email: userToDelete?.email })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('delete_dialog_cancel')}</AlertDialogCancel>
             <AlertDialogAction
               disabled={isDeleting}
               onClick={handleDeleteUser}
               className="bg-destructive hover:bg-destructive/90"
             >
               {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Delete User Profile
+              {t('delete_dialog_confirm')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

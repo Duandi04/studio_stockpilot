@@ -74,6 +74,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import { Input } from '@/components/ui/input';
+import { useTranslations } from 'next-intl';
 
 type ProductWithStock = Product & { stockLevel: number };
 
@@ -82,6 +83,7 @@ interface ProductsClientProps {
 }
 
 function ProductDetailsDialog({ product, children }: { product: ProductWithStock | null; children: React.ReactNode }) {
+    const t = useTranslations("ProductsPage.details_dialog");
     const [open, setOpen] = useState(false);
     if (!product) return null;
 
@@ -97,31 +99,31 @@ function ProductDetailsDialog({ product, children }: { product: ProductWithStock
                     <DialogDescription>SKU: {product.sku}</DialogDescription>
                 </DialogHeader>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm pt-4">
-                    <div className="font-semibold text-muted-foreground">Category</div>
+                    <div className="font-semibold text-muted-foreground">{t('category')}</div>
                     <div><Badge variant="outline">{product.category}</Badge></div>
                     
-                    <div className="font-semibold text-muted-foreground">Current Stock</div>
+                    <div className="font-semibold text-muted-foreground">{t('current_stock')}</div>
                     <div>{product.stockLevel} {product.unit}</div>
 
-                    <div className="font-semibold text-muted-foreground">Safety Stock</div>
+                    <div className="font-semibold text-muted-foreground">{t('safety_stock')}</div>
                     <div>{product.safetyStock} {product.unit}</div>
 
-                    <div className="font-semibold text-muted-foreground">Status</div>
+                    <div className="font-semibold text-muted-foreground">{t('status')}</div>
                     <div>
                         {product.stockLevel < product.safetyStock ? (
-                            <Badge variant="destructive">Low Stock</Badge>
+                            <Badge variant="destructive">{t('status_low')}</Badge>
                         ) : (
-                            <Badge variant="secondary">In Stock</Badge>
+                            <Badge variant="secondary">{t('status_in_stock')}</Badge>
                         )}
                     </div>
-                     <div className="font-semibold text-muted-foreground">Created At</div>
+                     <div className="font-semibold text-muted-foreground">{t('created_at')}</div>
                     <div>{createdAt ? format(createdAt, 'PPpp') : 'N/A'}</div>
 
-                    <div className="font-semibold text-muted-foreground">Last Updated</div>
+                    <div className="font-semibold text-muted-foreground">{t('last_updated')}</div>
                     <div>{updatedAt ? format(updatedAt, 'PPpp') : 'N/A'}</div>
                 </div>
                 <DialogFooter>
-                    <Button variant="outline" onClick={() => setOpen(false)}>Close</Button>
+                    <Button variant="outline" onClick={() => setOpen(false)}>{t('close_button')}</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -129,6 +131,7 @@ function ProductDetailsDialog({ product, children }: { product: ProductWithStock
 }
 
 export function ProductsClient({ products }: ProductsClientProps) {
+  const t = useTranslations("ProductsPage.list");
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
@@ -180,7 +183,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
           variant="ghost"
           onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
         >
-          Name
+          {t('header_name')}
         </Button>
       ),
       cell: ({ row }) => <div className="font-medium">{row.original.name}</div>,
@@ -191,7 +194,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
     },
     {
       accessorKey: 'category',
-      header: 'Category',
+      header: t('header_category'),
       cell: ({ row }) => <Badge variant="outline">{row.original.category}</Badge>,
       filterFn: (row, id, value) => {
         return value.includes(row.getValue(id));
@@ -205,7 +208,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
             variant="ghost"
             onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
           >
-            Total Stock
+            {t('header_stock')}
           </Button>
         </div>
       ),
@@ -213,7 +216,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
         <div className="flex flex-col items-end">
           <span className="font-bold">{row.original.stockLevel} {row.original.unit}</span>
           {row.original.stockLevel < row.original.safetyStock && (
-            <Badge variant="destructive">Low Stock</Badge>
+            <Badge variant="destructive">{t('low_stock_badge')}</Badge>
           )}
         </div>
       ),
@@ -228,15 +231,15 @@ export function ProductsClient({ products }: ProductsClientProps) {
               <DropdownMenuTrigger asChild>
                 <Button aria-haspopup="true" size="icon" variant="ghost">
                   <MoreHorizontal className="h-4 w-4" />
-                  <span className="sr-only">Toggle menu</span>
+                  <span className="sr-only">{t('toggle_menu')}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                <DropdownMenuLabel>{t('actions_label')}</DropdownMenuLabel>
                 <ProductDetailsDialog product={product}>
                   <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                     <EyeIcon className="mr-2 h-4 w-4" />
-                    View Details
+                    {t('action_view')}
                   </DropdownMenuItem>
                 </ProductDetailsDialog>
                 {isCurrentUserAdmin && (
@@ -245,7 +248,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
                     <ProductForm mode="edit" product={product}>
                       <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                         <Pencil className="mr-2 h-4 w-4" />
-                        Edit Product
+                        {t('action_edit')}
                       </DropdownMenuItem>
                     </ProductForm>
                     <DropdownMenuItem
@@ -253,7 +256,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
                       onClick={() => setProductToDelete(product)}
                     >
                       <Trash2 className="mr-2 h-4 w-4" />
-                      Delete Product
+                      {t('action_delete')}
                     </DropdownMenuItem>
                   </>
                 )}
@@ -263,7 +266,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
         );
       },
     },
-  ], [isCurrentUserAdmin]);
+  ], [isCurrentUserAdmin, t]);
 
   const table = useReactTable({
     data: productsWithStock,
@@ -290,13 +293,13 @@ export function ProductsClient({ products }: ProductsClientProps) {
     try {
       await deleteDoc(doc(firestore, 'products', productToDelete.id));
       toast({
-        title: 'Product Deleted',
-        description: `"${productToDelete.name}" has been removed.`,
+        title: t('toast_delete_success_title'),
+        description: t('toast_delete_success_desc', { name: productToDelete.name }),
       });
     } catch (error: any) {
       toast({
         variant: 'destructive',
-        title: 'Error deleting product',
+        title: t('toast_delete_error_title'),
         description: error.message,
       });
     } finally {
@@ -308,15 +311,15 @@ export function ProductsClient({ products }: ProductsClientProps) {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Product List</CardTitle>
+          <CardTitle>{t('title')}</CardTitle>
           <CardDescription>
-            A comprehensive list of all products in your inventory.
+            {t('description')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-between py-4">
             <Input
-              placeholder="Search by name or SKU..."
+              placeholder={t('search_placeholder')}
               value={globalFilter ?? ''}
               onChange={(event) => setGlobalFilter(event.target.value)}
               className="max-w-sm"
@@ -325,17 +328,17 @@ export function ProductsClient({ products }: ProductsClientProps) {
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="ml-auto">
                   <Filter className="mr-2 h-4 w-4" />
-                  Category
+                  {t('filter_category_button')}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Filter by Category</DropdownMenuLabel>
+                <DropdownMenuLabel>{t('filter_label')}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuCheckboxItem
                   checked={!table.getColumn('category')?.getFilterValue()}
                   onCheckedChange={() => table.getColumn('category')?.setFilterValue(undefined)}
                 >
-                  All
+                  {t('filter_all')}
                 </DropdownMenuCheckboxItem>
                 {productCategories.map((category) => (
                   <DropdownMenuCheckboxItem
@@ -387,7 +390,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
                 ) : (
                   <TableRow>
                     <TableCell colSpan={columns.length} className="h-24 text-center">
-                      No results.
+                      {t('no_results')}
                     </TableCell>
                   </TableRow>
                 )}
@@ -401,7 +404,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
             >
-              Previous
+              {t('prev_button')}
             </Button>
             <Button
               variant="outline"
@@ -409,7 +412,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
             >
-              Next
+              {t('next_button')}
             </Button>
           </div>
         </CardContent>
@@ -420,19 +423,18 @@ export function ProductsClient({ products }: ProductsClientProps) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogTitle>{t('delete_dialog_title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the
-              product "{productToDelete?.name}" and all its associated data.
+              {t('delete_dialog_desc', { name: productToDelete?.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('delete_dialog_cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteProduct}
               className="bg-destructive hover:bg-destructive/90"
             >
-              Delete
+              {t('delete_dialog_confirm')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

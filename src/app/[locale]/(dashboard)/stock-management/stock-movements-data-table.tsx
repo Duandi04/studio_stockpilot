@@ -31,7 +31,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import {
   ChevronDown,
   Download,
@@ -54,6 +54,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import QRCode from 'qrcode.react';
+import { useTranslations } from 'next-intl';
 
 // StockMovementDetailsDialog component
 function StockMovementDetailsDialog({
@@ -65,6 +66,7 @@ function StockMovementDetailsDialog({
   products: Product[];
   children: React.ReactNode;
 }) {
+  const t = useTranslations("StockManagementPage.details_dialog");
   const [open, setOpen] = React.useState(false);
   const [isPrinting, setIsPrinting] = React.useState(false);
 
@@ -129,17 +131,17 @@ function StockMovementDetailsDialog({
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Transaction Details</DialogTitle>
+          <DialogTitle>{t('title')}</DialogTitle>
           <DialogDescription>
-            Details for transaction ID: {movement.id.substring(0, 8)}...
+            {t('description', { id: movement.id.substring(0, 8)})}
           </DialogDescription>
         </DialogHeader>
         <div className="text-sm bg-muted p-4 rounded-md space-y-2">
           <p>
-            <strong>Product:</strong> {product?.name || 'Unknown'}
+            <strong>{t('product')}:</strong> {product?.name || t('unknown')}
           </p>
           <p>
-            <strong>Type:</strong>
+            <strong>{t('type')}:</strong>
             <span
               className={cn(
                 'font-semibold ml-2',
@@ -152,33 +154,33 @@ function StockMovementDetailsDialog({
             </span>
           </p>
           <p>
-            <strong>Quantity:</strong> {movement.quantity} {product?.unit}
+            <strong>{t('quantity')}:</strong> {movement.quantity} {product?.unit}
           </p>
           <p>
-            <strong>Batch ID:</strong>{' '}
+            <strong>{t('batch_id')}:</strong>{' '}
             <span className="font-mono text-xs">{movement.batchId}</span>
           </p>
           <p>
-            <strong>Transaction Date:</strong> {movement.date ? format(movementDate, 'PPpp') : 'Pending...'}
+            <strong>{t('transaction_date')}:</strong> {movement.date ? format(movementDate, 'PPpp') : t('pending')}
           </p>
            <p>
-            <strong>Production Date:</strong>{' '}
+            <strong>{t('production_date')}:</strong>{' '}
             {productionDate ? format(productionDate, 'PP') : 'N/A'}
           </p>
           <p>
-            <strong>Expiry Date:</strong>{' '}
+            <strong>{t('expiry_date')}:</strong>{' '}
             {expiryDate ? format(expiryDate, 'PP') : 'N/A'}
           </p>
         </div>
         <div className="flex justify-center items-center flex-col gap-2 pt-4">
-          <p className="text-sm font-medium">Batch QR Code</p>
+          <p className="text-sm font-medium">{t('qr_code_label')}</p>
           <div id="qr-code-to-print" className="p-2 bg-white rounded-md inline-block">
             <QRCode value={movement.batchId} size={128} renderAs="canvas" />
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>
-            Close
+            {t('close_button')}
           </Button>
           <Button onClick={handlePrintQr} disabled={isPrinting}>
             {isPrinting ? (
@@ -186,7 +188,7 @@ function StockMovementDetailsDialog({
             ) : (
                 <Printer className="mr-2 h-4 w-4" />
             )}
-            {isPrinting ? 'Printing...' : 'Print QR'}
+            {isPrinting ? t('printing_button') : t('print_button')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -202,6 +204,7 @@ export function StockMovementsDataTable({
   movements: StockMovement[];
   products: Product[];
 }) {
+  const t = useTranslations("StockManagementPage.history_table");
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
     []
@@ -230,7 +233,7 @@ export function StockMovementsDataTable({
             variant="ghost"
             onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
           >
-            Product
+            {t('header_product')}
           </Button>
         ),
         cell: ({ row }) => (
@@ -242,7 +245,7 @@ export function StockMovementsDataTable({
       },
       {
         accessorKey: 'type',
-        header: 'Type',
+        header: t('header_type'),
         cell: ({ row }) => (
           <Badge
             variant={
@@ -264,7 +267,7 @@ export function StockMovementsDataTable({
             onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
             className="text-right w-full justify-end"
           >
-            Quantity
+            {t('header_quantity')}
           </Button>
         ),
         cell: ({ row }) => (
@@ -275,7 +278,7 @@ export function StockMovementsDataTable({
       },
       {
         accessorKey: 'productionDate',
-        header: 'Production',
+        header: t('header_production'),
         cell: ({ row }) => {
             const date = (row.original.productionDate as any)?.toDate();
             return date ? format(date, 'PP') : 'N/A';
@@ -283,7 +286,7 @@ export function StockMovementsDataTable({
       },
       {
         accessorKey: 'expiryDate',
-        header: 'Expiry',
+        header: t('header_expiry'),
         cell: ({ row }) => {
             const expiryDate = (row.original.expiryDate as any)?.toDate();
             if (!expiryDate) return 'N/A';
@@ -298,7 +301,7 @@ export function StockMovementsDataTable({
                 <div className="flex flex-col items-start">
                     <span>{format(expiryDate, 'PP')}</span>
                     {expiryStatus === 'expired' && (
-                      <Badge variant="destructive" className="mt-1">Expired</Badge>
+                      <Badge variant="destructive" className="mt-1">{t('status_expired')}</Badge>
                     )}
                     {expiryStatus === 'soon' && (
                       <Badge
@@ -306,7 +309,7 @@ export function StockMovementsDataTable({
                         className="bg-orange-500 text-white mt-1"
                       >
                         <AlertCircle className="mr-1 h-3 w-3" />
-                        ~{daysToExpiry}d left
+                        {t('status_expires_in', { days: daysToExpiry })}
                       </Badge>
                     )}
                     {expiryStatus === 'near' && (
@@ -315,7 +318,7 @@ export function StockMovementsDataTable({
                         className="bg-yellow-400 text-black mt-1"
                       >
                         <Clock className="mr-1 h-3 w-3" />
-                        ~{daysToExpiry}d left
+                        {t('status_expires_in', { days: daysToExpiry })}
                       </Badge>
                     )}
                 </div>
@@ -330,14 +333,14 @@ export function StockMovementsDataTable({
             onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
             className="text-right w-full justify-end"
           >
-            Recorded
+            {t('header_recorded')}
           </Button>
         ),
         cell: ({ row }) => {
           const date = (row.getValue('date') as any)?.toDate();
           return (
             <div className="text-right">
-              {date ? format(date, 'PP') : 'Pending...'}
+              {date ? format(date, 'PP') : t('pending')}
             </div>
           );
         },
@@ -361,7 +364,7 @@ export function StockMovementsDataTable({
         },
       },
     ],
-    [products]
+    [products, t]
   );
 
   const table = useReactTable({
@@ -406,13 +409,14 @@ export function StockMovementsDataTable({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Transaction History</CardTitle>
+        <CardTitle>{t('title')}</CardTitle>
+        <CardDescription>{t('description')}</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="w-full">
           <div className="flex items-center justify-between py-4">
             <Input
-              placeholder="Search all columns..."
+              placeholder={t('search_placeholder')}
               value={
                 (table.getColumn('productName')?.getFilterValue() as string) ?? ''
               }
@@ -425,7 +429,7 @@ export function StockMovementsDataTable({
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="outline">
-                        Type <ChevronDown className="ml-2 h-4 w-4" />
+                        {t('filter_type_button')} <ChevronDown className="ml-2 h-4 w-4" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
@@ -433,7 +437,7 @@ export function StockMovementsDataTable({
                             checked={table.getColumn('type')?.getFilterValue() === undefined}
                             onCheckedChange={() => table.getColumn('type')?.setFilterValue(undefined)}
                         >
-                            All
+                            {t('filter_all')}
                         </DropdownMenuCheckboxItem>
                         <DropdownMenuCheckboxItem
                              checked={(table.getColumn('type')?.getFilterValue() as string[])?.includes('incoming')}
@@ -446,7 +450,7 @@ export function StockMovementsDataTable({
                                  }
                              }}
                         >
-                            Incoming
+                            {t('filter_incoming')}
                         </DropdownMenuCheckboxItem>
                          <DropdownMenuCheckboxItem
                              checked={(table.getColumn('type')?.getFilterValue() as string[])?.includes('outgoing')}
@@ -459,13 +463,13 @@ export function StockMovementsDataTable({
                                  }
                              }}
                         >
-                            Outgoing
+                            {t('filter_outgoing')}
                         </DropdownMenuCheckboxItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
                 <Button variant="outline" size="sm" onClick={handleExport}>
                     <Download className="mr-2 h-4 w-4" />
-                    Export
+                    {t('export_button')}
                 </Button>
             </div>
           </div>
@@ -512,7 +516,7 @@ export function StockMovementsDataTable({
                       colSpan={columns.length}
                       className="h-24 text-center"
                     >
-                      No results.
+                      {t('no_results')}
                     </TableCell>
                   </TableRow>
                 )}
@@ -526,7 +530,7 @@ export function StockMovementsDataTable({
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
             >
-              Previous
+              {t('prev_button')}
             </Button>
             <Button
               variant="outline"
@@ -534,7 +538,7 @@ export function StockMovementsDataTable({
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
             >
-              Next
+              {t('next_button')}
             </Button>
           </div>
         </div>
