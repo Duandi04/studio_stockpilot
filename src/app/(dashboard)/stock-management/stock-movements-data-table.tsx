@@ -38,9 +38,11 @@ import {
   Eye as EyeIcon,
   Printer,
   Loader2,
+  AlertCircle,
+  Clock,
 } from 'lucide-react';
 import type { StockMovement, Product } from '@/lib/types';
-import { format } from 'date-fns';
+import { format, differenceInDays } from 'date-fns';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -272,6 +274,55 @@ export function StockMovementsDataTable({
         ),
       },
       {
+        accessorKey: 'productionDate',
+        header: 'Production',
+        cell: ({ row }) => {
+            const date = (row.original.productionDate as any)?.toDate();
+            return date ? format(date, 'PP') : 'N/A';
+        }
+      },
+      {
+        accessorKey: 'expiryDate',
+        header: 'Expiry',
+        cell: ({ row }) => {
+            const expiryDate = (row.original.expiryDate as any)?.toDate();
+            if (!expiryDate) return 'N/A';
+
+            const daysToExpiry = differenceInDays(expiryDate, new Date());
+            let expiryStatus: 'good' | 'soon' | 'near' | 'expired' = 'good';
+            if (daysToExpiry <= 0) expiryStatus = 'expired';
+            else if (daysToExpiry <= 30) expiryStatus = 'soon';
+            else if (daysToExpiry <= 90) expiryStatus = 'near';
+
+            return (
+                <div className="flex flex-col items-start">
+                    <span>{format(expiryDate, 'PP')}</span>
+                    {expiryStatus === 'expired' && (
+                      <Badge variant="destructive" className="mt-1">Expired</Badge>
+                    )}
+                    {expiryStatus === 'soon' && (
+                      <Badge
+                        variant="destructive"
+                        className="bg-orange-500 text-white mt-1"
+                      >
+                        <AlertCircle className="mr-1 h-3 w-3" />
+                        ~{daysToExpiry}d left
+                      </Badge>
+                    )}
+                    {expiryStatus === 'near' && (
+                      <Badge
+                        variant="secondary"
+                        className="bg-yellow-400 text-black mt-1"
+                      >
+                        <Clock className="mr-1 h-3 w-3" />
+                        ~{daysToExpiry}d left
+                      </Badge>
+                    )}
+                </div>
+            )
+        }
+      },
+      {
         accessorKey: 'date',
         header: ({ column }) => (
           <Button
@@ -279,7 +330,7 @@ export function StockMovementsDataTable({
             onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
             className="text-right w-full justify-end"
           >
-            Date
+            Recorded
           </Button>
         ),
         cell: ({ row }) => {

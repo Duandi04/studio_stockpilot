@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo, useRef, useCallback } from 'react';
+import { useState } from 'react';
 import {
   Card,
   CardContent,
@@ -35,13 +35,11 @@ import {
   BarChart,
   FileText,
   Lightbulb,
-  Printer,
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Product, StockMovement } from '@/lib/types';
-import { useGenerateImage } from 'recharts-to-png';
 
 
 const chartConfig = {
@@ -55,12 +53,8 @@ export function ForecastingClient() {
   const [productId, setProductId] = useState<string | null>(null);
   const [forecastDays, setForecastDays] = useState<string>('7');
   const [isLoading, setIsLoading] = useState(false);
-  const [isPrinting, setIsPrinting] = useState(false);
   const [result, setResult] = useState<AnalyzeStockTrendsOutput | null>(null);
   const [chartData, setChartData] = useState<any[]>([]);
-  
-  const [getChartImage, { isLoading: isChartImageLoading, error: chartImageError }] = useGenerateImage();
-  const chartRef = useRef<any>(null);
 
   const firestore = useFirestore();
   const productsQuery = useMemoFirebase(
@@ -114,89 +108,6 @@ export function ForecastingClient() {
       setIsLoading(false);
     }
   };
-
-  const handlePrint = useCallback(async () => {
-    if (!result || !getChartImage || !chartRef.current) return;
-    setIsPrinting(true);
-
-    try {
-      const chartPngDataUri = await getChartImage();
-
-      if (!chartPngDataUri) {
-          throw new Error("Failed to generate chart image.");
-      }
-
-      const productName =
-        products?.find((p) => p.id === productId)?.name || 'Selected Product';
-
-      const printWindow = window.open('', '', 'height=800,width=800');
-      if (printWindow) {
-        printWindow.document.write(`
-          <html>
-            <head>
-              <title>Print Forecast - ${productName}</title>
-              <style>
-                body { font-family: sans-serif; padding: 20px; background-color: white; color: black; }
-                h1, h2, h3 { margin-bottom: 0.5em; }
-                hr { margin: 20px 0; border: 0; border-top: 1px solid #ccc; }
-                p { line-height: 1.6; }
-                img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
-                .print-card { border: 1px solid #e2e8f0; border-radius: 0.5rem; padding: 1.5rem; margin-bottom: 1.5rem; }
-                .print-card-title { font-size: 1.25rem; font-weight: 600; }
-                pre { white-space: pre-wrap; font-family: monospace; background-color: #f1f5f9; padding: 1rem; border-radius: 0.5rem; }
-              </style>
-            </head>
-            <body>
-              <h1>AI Forecasting Result</h1>
-              <h2>Product: ${productName}</h2>
-              <hr />
-              <div class="print-card">
-                <h3 class="print-card-title">Forecast Visualization</h3>
-                <img id="chart-image" src="${chartPngDataUri}" />
-              </div>
-              <div class="print-card">
-                <h3 class="print-card-title">AI Analysis</h3>
-                <p>${result.analysis}</p>
-              </div>
-              <div class="print-card">
-                <h3 class="print-card-title">Forecast Details</h3>
-                <pre>${result.forecast}</pre>
-              </div>
-              <div class="print-card">
-                <h3 class="print-card-title">Recommendations</h3>
-                <p>${result.recommendations}</p>
-              </div>
-            </body>
-          </html>
-        `);
-        printWindow.document.close();
-
-        const chartImage = printWindow.document.getElementById('chart-image') as HTMLImageElement;
-        
-        if (chartImage) {
-            chartImage.onload = () => {
-                printWindow.focus();
-                printWindow.print();
-                printWindow.close();
-                setIsPrinting(false);
-            };
-            chartImage.onerror = () => {
-                console.error("Failed to load chart image for printing.");
-                setIsPrinting(false);
-            }
-        } else {
-             setIsPrinting(false);
-        }
-
-      } else {
-        setIsPrinting(false);
-      }
-    } catch (error) {
-      console.error("Failed to generate chart for printing:", error);
-      setIsPrinting(false);
-    }
-  }, [result, productId, products, getChartImage]);
-
   
   const isDataLoading = productsLoading || movementsLoading;
 
@@ -307,7 +218,7 @@ export function ForecastingClient() {
                     config={chartConfig}
                     className="h-[300px] w-full"
                     >
-                    <AreaChart data={chartData} accessibilityLayer ref={getChartImage as React.Ref<HTMLDivElement>}>
+                    <AreaChart data={chartData} accessibilityLayer>
                         <CartesianGrid vertical={false} />
                         <XAxis
                         dataKey="day"
@@ -384,16 +295,6 @@ export function ForecastingClient() {
                 </CardContent>
               </Card>
             </div>
-          </div>
-          <div className="flex justify-center">
-            <Button onClick={handlePrint} variant="outline" disabled={isPrinting || isChartImageLoading}>
-              {isPrinting || isChartImageLoading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Printer className="mr-2 h-4 w-4" />
-              )}
-              {isPrinting || isChartImageLoading ? 'Preparing...' : 'Print Forecast'}
-            </Button>
           </div>
         </>
       )}
