@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -12,8 +12,7 @@ import {
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { useAuth, useFirestore, useStorage } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -33,7 +32,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Loader2, Upload } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Product } from '@/lib/types';
 import Image from 'next/image';
@@ -61,11 +60,7 @@ export function ProductForm({
 }: ProductFormProps) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const firestore = useFirestore();
-  const storage = useStorage();
   const auth = useAuth();
   const { toast } = useToast();
 
@@ -83,7 +78,6 @@ export function ProductForm({
           safetyStock: product.safetyStock,
           unit: product.unit,
         });
-        setImagePreview(product.imageUrl);
       } else {
         form.reset({
           name: '',
@@ -92,26 +86,9 @@ export function ProductForm({
           safetyStock: 5,
           unit: 'pcs',
         });
-        setImagePreview(null);
       }
-      setImageFile(null);
     }
   }, [open, mode, product, form]);
-
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      setImageFile(file);
-      setImagePreview(URL.createObjectURL(file));
-    }
-  };
-
-  const uploadImage = async (productId: string, file: File): Promise<string> => {
-    const storageRef = ref(storage, `products/${productId}/${file.name}`);
-    await uploadBytes(storageRef, file);
-    const downloadURL = await getDownloadURL(storageRef);
-    return downloadURL;
-  }
 
   const onSubmit = async (data: ProductFormData) => {
     if (!firestore || !auth?.currentUser) {
@@ -124,53 +101,33 @@ export function ProductForm({
     }
     setIsSubmitting(true);
     
-    let imageUrl = product?.imageUrl || `https://picsum.photos/seed/${product?.id || 'new'}/400/400`;
-    
-    const productId = product?.id || doc(collection(firestore, 'products')).id;
-
-    if (imageFile) {
-        try {
-            imageUrl = await uploadImage(productId, imageFile);
-        } catch (error: any) {
-             toast({
-                variant: 'destructive',
-                title: 'Image Upload Failed',
-                description: error.message,
-            });
-            setIsSubmitting(false);
-            return;
-        }
-    }
-
-
     if (mode === 'add') {
-      await handleAddProduct(data, imageUrl, productId);
+      await handleAddProduct(data);
     } else {
-      await handleEditProduct(data, imageUrl);
+      await handleEditProduct(data);
     }
     
     setIsSubmitting(false);
   };
 
-  const handleAddProduct = async (data: ProductFormData, imageUrl: string, productId: string) => {
+  const handleAddProduct = async (data: ProductFormData) => {
      try {
-      const b = writeBatch(firestore);
+      const productId = doc(collection(firestore, 'products')).id;
       const productRef = doc(firestore, 'products', productId);
       
-      b.set(productRef, {
+      await setDoc(productRef, {
         id: productId,
         name: data.name,
         sku: data.sku,
         category: data.category,
         unit: data.unit,
         safetyStock: data.safetyStock,
-        imageUrl,
+        imageUrl: `https://picsum.photos/seed/${productId}/400/400`,
         imageHint: data.category.toLowerCase().split(' ')[0] || 'product',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
 
-      await b.commit();
       toast({
         title: 'Success',
         description: `Product "${data.name}" has been added.`,
@@ -186,7 +143,7 @@ export function ProductForm({
     }
   }
 
-  const handleEditProduct = async (data: ProductFormData, imageUrl: string) => {
+  const handleEditProduct = async (data: ProductFormData) => {
       if (!product) return;
       try {
         const productRef = doc(firestore, 'products', product.id);
@@ -196,7 +153,6 @@ export function ProductForm({
             category: data.category,
             safetyStock: data.safetyStock,
             unit: data.unit,
-            imageUrl,
             updatedAt: serverTimestamp(),
         });
          toast({
@@ -213,6 +169,11 @@ export function ProductForm({
         });
       }
   }
+
+  const placeholderImageUrl = mode === 'edit' && product 
+    ? product.imageUrl 
+    : `https://picsum.photos/seed/${form.watch('sku') || 'new'}/400/400`;
+
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -232,23 +193,9 @@ export function ProductForm({
                  <div className="flex flex-col items-center gap-2">
                     <FormLabel>Image</FormLabel>
                     <div className="w-32 h-32 border rounded-md flex items-center justify-center bg-muted overflow-hidden">
-                        {imagePreview ? (
-                            <Image src={imagePreview} alt="Product preview" width={128} height={128} className="object-cover w-full h-full" />
-                        ) : (
-                            <span className="text-xs text-muted-foreground text-center p-2">No Image</span>
-                        )}
+                        <Image src={placeholderImageUrl} alt="Product placeholder" width={128} height={128} className="object-cover w-full h-full" />
                     </div>
-                    <Input 
-                        type="file"
-                        ref={fileInputRef}
-                        className="hidden"
-                        onChange={handleImageChange}
-                        accept="image/png, image/jpeg"
-                    />
-                    <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
-                        <Upload className="mr-2 h-4 w-4" />
-                        Upload
-                    </Button>
+                    <p className="text-xs text-muted-foreground text-center">A placeholder image will be used.</p>
                 </div>
                 <div className="flex-1 space-y-4">
                     <FormField

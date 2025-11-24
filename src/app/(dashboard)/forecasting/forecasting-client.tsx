@@ -25,7 +25,7 @@ import {
   ChartLegend,
   ChartLegendContent,
 } from '@/components/ui/chart';
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis, ResponsiveContainer } from 'recharts';
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { analyzeStockTrends } from '@/ai/flows/analyze-stock-trends';
 import type { AnalyzeStockTrendsOutput } from '@/ai/flows/analyze-stock-trends';
 import { getProductStockHistoryCsv } from '@/lib/data';
@@ -116,13 +116,15 @@ export function ForecastingClient() {
   };
 
   const handlePrint = useCallback(async () => {
-    if (!result || !getChartImage) return;
+    if (!result || !getChartImage || !chartRef.current) return;
     setIsPrinting(true);
 
     try {
-      const chartPngDataUri = await getChartImage({
-        backgroundColor: 'white',
-      });
+      const chartPngDataUri = await getChartImage();
+
+      if (!chartPngDataUri) {
+          throw new Error("Failed to generate chart image.");
+      }
 
       const productName =
         products?.find((p) => p.id === productId)?.name || 'Selected Product';
@@ -138,7 +140,7 @@ export function ForecastingClient() {
                 h1, h2, h3 { margin-bottom: 0.5em; }
                 hr { margin: 20px 0; border: 0; border-top: 1px solid #ccc; }
                 p { line-height: 1.6; }
-                img { max-width: 100%; height: auto; }
+                img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
                 .print-card { border: 1px solid #e2e8f0; border-radius: 0.5rem; padding: 1.5rem; margin-bottom: 1.5rem; }
                 .print-card-title { font-size: 1.25rem; font-weight: 600; }
                 pre { white-space: pre-wrap; font-family: monospace; background-color: #f1f5f9; padding: 1rem; border-radius: 0.5rem; }
@@ -172,22 +174,16 @@ export function ForecastingClient() {
         const chartImage = printWindow.document.getElementById('chart-image') as HTMLImageElement;
         
         if (chartImage) {
-            const checkImageReady = setInterval(() => {
-                if (chartImage.complete && chartImage.naturalHeight !== 0) {
-                    clearInterval(checkImageReady);
-                    printWindow.focus();
-                    printWindow.print();
-                    printWindow.close();
-                    setIsPrinting(false);
-                }
-            }, 100);
-
-            setTimeout(() => {
-              clearInterval(checkImageReady);
-              if (isPrinting) {
+            chartImage.onload = () => {
+                printWindow.focus();
+                printWindow.print();
+                printWindow.close();
                 setIsPrinting(false);
-              }
-            }, 5000);
+            };
+            chartImage.onerror = () => {
+                console.error("Failed to load chart image for printing.");
+                setIsPrinting(false);
+            }
         } else {
              setIsPrinting(false);
         }
@@ -199,7 +195,7 @@ export function ForecastingClient() {
       console.error("Failed to generate chart for printing:", error);
       setIsPrinting(false);
     }
-  }, [result, productId, products, isPrinting, getChartImage]);
+  }, [result, productId, products, getChartImage]);
 
   
   const isDataLoading = productsLoading || movementsLoading;
@@ -311,7 +307,7 @@ export function ForecastingClient() {
                     config={chartConfig}
                     className="h-[300px] w-full"
                     >
-                    <AreaChart data={chartData} accessibilityLayer ref={chartRef}>
+                    <AreaChart data={chartData} accessibilityLayer ref={getChartImage as React.Ref<HTMLDivElement>}>
                         <CartesianGrid vertical={false} />
                         <XAxis
                         dataKey="day"
@@ -390,13 +386,13 @@ export function ForecastingClient() {
             </div>
           </div>
           <div className="flex justify-center">
-            <Button onClick={handlePrint} variant="outline" disabled={isPrinting}>
-              {isPrinting ? (
+            <Button onClick={handlePrint} variant="outline" disabled={isPrinting || isChartImageLoading}>
+              {isPrinting || isChartImageLoading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
                 <Printer className="mr-2 h-4 w-4" />
               )}
-              {isPrinting ? 'Preparing...' : 'Print Forecast'}
+              {isPrinting || isChartImageLoading ? 'Preparing...' : 'Print Forecast'}
             </Button>
           </div>
         </>

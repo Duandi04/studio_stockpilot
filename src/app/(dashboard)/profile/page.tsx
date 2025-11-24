@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useContext, useState, useRef } from 'react';
+import { useContext, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -29,7 +29,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useFirestore } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Upload } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
 const profileSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -44,10 +44,7 @@ export default function ProfilePage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  const [avatarFile, setAvatarFile] = useState<File | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
+  
   const form = useForm<ProfileFormData>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
@@ -58,6 +55,9 @@ export default function ProfilePage() {
   });
 
   const getInitials = () => {
+    if (currentUser?.firstName && currentUser?.lastName) {
+        return `${currentUser.firstName.charAt(0)}${currentUser.lastName.charAt(0)}`.toUpperCase();
+    }
     if (currentUser?.firstName) {
         return currentUser.firstName.charAt(0).toUpperCase();
     }
@@ -66,14 +66,6 @@ export default function ProfilePage() {
     }
     return 'U';
   }
-
-  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      setAvatarFile(file);
-      setAvatarPreview(URL.createObjectURL(file));
-    }
-  };
 
   const onSubmit = async (data: ProfileFormData) => {
     if (!currentUser || !firestore) {
@@ -88,14 +80,9 @@ export default function ProfilePage() {
     try {
       const userDocRef = doc(firestore, 'users', currentUser.id);
 
-      // In a real app, you would upload the avatarFile to Firebase Storage
-      // and get a downloadURL. For this demo, we'll keep using picsum or the existing avatar.
-      const newAvatarUrl = avatarPreview || currentUser.avatar;
-
       await updateDoc(userDocRef, {
         firstName: data.firstName,
         lastName: data.lastName,
-        avatar: newAvatarUrl, // This would be the downloadURL from Firebase Storage
       });
 
       toast({
@@ -125,36 +112,20 @@ export default function ProfilePage() {
             <CardHeader>
               <CardTitle>Personal Information</CardTitle>
               <CardDescription>
-                Update your photo and personal details here.
+                Update your personal details here.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-                <FormField
-                    name="avatar"
-                    render={({ field }) => (
-                        <FormItem className="flex items-center gap-6">
-                            <Avatar className="h-20 w-20">
-                                <AvatarImage src={avatarPreview || currentUser?.avatar} />
-                                <AvatarFallback>{getInitials()}</AvatarFallback>
-                            </Avatar>
-                            <div className="flex flex-col gap-2">
-                                <FormLabel>Profile Picture</FormLabel>
-                                <Input 
-                                    type="file"
-                                    ref={fileInputRef}
-                                    className="hidden"
-                                    onChange={handleAvatarChange}
-                                    accept="image/png, image/jpeg"
-                                />
-                                <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
-                                    <Upload className="mr-2 h-4 w-4" />
-                                    Change Avatar
-                                </Button>
-                                <p className="text-xs text-muted-foreground">PNG or JPG. 1MB max.</p>
-                            </div>
-                        </FormItem>
-                    )}
-                />
+                <FormItem className="flex items-center gap-6">
+                    <Avatar className="h-20 w-20">
+                        <AvatarImage src={currentUser?.avatar} />
+                        <AvatarFallback>{getInitials()}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex flex-col gap-2">
+                        <FormLabel>Profile Picture</FormLabel>
+                        <p className="text-xs text-muted-foreground">Avatar is generated automatically.</p>
+                    </div>
+                </FormItem>
               <div className="grid sm:grid-cols-2 gap-4">
                  <FormField
                     control={form.control}
