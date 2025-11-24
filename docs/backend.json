@@ -79,6 +79,10 @@
         "imageUrl": {
           "type": "string",
           "description": "URL of the product image."
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the product."
         }
       },
       "required": [

@@ -119,6 +119,9 @@
       "name_placeholder": "contoh, Gearbox Industri",
       "category_label": "Kategori",
       "category_placeholder": "contoh, Suku Cadang Mesin",
+      "description_label": "Deskripsi",
+      "description_placeholder": "Masukkan deskripsi produk yang detail...",
+      "generate_ai_button": "Hasilkan dengan AI",
       "safety_stock_label": "Stok Pengaman",
       "unit_label": "Satuan",
       "unit_placeholder": "contoh, pcs, kg",
@@ -134,9 +137,21 @@
       "toast_save_error_title": "Eror menyimpan produk",
       "toast_edit_success_title": "Sukses",
       "toast_edit_success_desc": "Produk \"{name}\" telah diperbarui.",
-      "toast_update_error_title": "Eror memperbarui produk"
+      "toast_update_error_title": "Eror memperbarui produk",
+      "ai_dialog": {
+        "title": "Hasilkan Deskripsi AI",
+        "description": "Berikan detail tambahan untuk membantu AI menghasilkan deskripsi yang lebih baik.",
+        "product_name": "Nama Produk",
+        "category": "Kategori",
+        "not_set": "Belum diatur",
+        "details_label": "Kata Kunci/Detail Tambahan",
+        "details_placeholder": "contoh, tugas berat, tahan karat, bahan atau fitur spesifik...",
+        "cancel": "Batal",
+        "generate": "Hasilkan"
+      }
     },
     "details_dialog": {
+      "description": "Deskripsi",
       "category": "Kategori",
       "current_stock": "Stok Saat Ini",
       "safety_stock": "Stok Pengaman",

@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -33,10 +33,12 @@ import {
   FormDescription,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Loader2 } from 'lucide-react';
+import { Textarea } from '@/components/ui/textarea';
+import { Loader2, Sparkles } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Product } from '@/lib/types';
 import { useTranslations } from 'next-intl';
+import { generateProductDescription } from '@/ai/flows/generate-product-description';
 
 const productSchema = z.object({
   name: z.string().min(1, 'Product name is required.'),
@@ -45,6 +47,7 @@ const productSchema = z.object({
   safetyStock: z.coerce.number().min(0).default(5),
   fastMovingThreshold: z.coerce.number().min(1).default(25),
   unit: z.string().min(1, 'Unit is required.'),
+  description: z.string().optional(),
 });
 
 type ProductFormData = z.infer<typeof productSchema>;
@@ -53,6 +56,71 @@ interface ProductFormProps {
   mode?: 'add' | 'edit';
   product?: Product & { stockLevel?: number };
   children: React.ReactNode;
+}
+
+function GenerateDescriptionDialog({ children, onGenerate, form }: { children: React.ReactNode, onGenerate: (desc: string) => void, form: any }) {
+    const t = useTranslations("ProductsPage.form.ai_dialog");
+    const [open, setOpen] = useState(false);
+    const [isGenerating, setIsGenerating] = useState(false);
+    const [additionalDetails, setAdditionalDetails] = useState('');
+    
+    const productName = useWatch({ control: form.control, name: 'name' });
+    const category = useWatch({ control: form.control, name: 'category' });
+
+    const handleGenerate = async () => {
+        if (!productName || !category) {
+            // This should ideally be handled by disabling the button
+            return;
+        }
+        setIsGenerating(true);
+        try {
+            const result = await generateProductDescription({
+                productName,
+                category,
+                additionalDetails,
+            });
+            onGenerate(result.description);
+            setOpen(false);
+        } catch (error) {
+            console.error(error);
+        } finally {
+            setIsGenerating(false);
+        }
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{t('title')}</DialogTitle>
+                    <DialogDescription>{t('description')}</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="p-4 rounded-md border bg-muted/50 text-sm">
+                        <p><strong>{t('product_name')}:</strong> {productName || t('not_set')}</p>
+                        <p><strong>{t('category')}:</strong> {category || t('not_set')}</p>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="additional-details">{t('details_label')}</Label>
+                        <Textarea 
+                            id="additional-details"
+                            placeholder={t('details_placeholder')}
+                            value={additionalDetails}
+                            onChange={(e) => setAdditionalDetails(e.target.value)}
+                        />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setOpen(false)}>{t('cancel')}</Button>
+                    <Button onClick={handleGenerate} disabled={isGenerating || !productName || !category}>
+                        {isGenerating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {t('generate')}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
 }
 
 export function ProductForm({
@@ -81,6 +149,7 @@ export function ProductForm({
           safetyStock: product.safetyStock ?? 5,
           fastMovingThreshold: product.fastMovingThreshold ?? 25,
           unit: product.unit || 'pcs',
+          description: product.description || '',
         });
       } else {
         form.reset({
@@ -90,6 +159,7 @@ export function ProductForm({
           safetyStock: 5,
           fastMovingThreshold: 25,
           unit: 'pcs',
+          description: '',
         });
       }
     }
@@ -128,6 +198,7 @@ export function ProductForm({
         unit: data.unit,
         safetyStock: data.safetyStock,
         fastMovingThreshold: data.fastMovingThreshold,
+        description: data.description,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -158,6 +229,7 @@ export function ProductForm({
             safetyStock: data.safetyStock,
             fastMovingThreshold: data.fastMovingThreshold,
             unit: data.unit,
+            description: data.description,
             updatedAt: serverTimestamp(),
         });
          toast({
@@ -178,7 +250,7 @@ export function ProductForm({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{mode === 'add' ? t('add_title') : t('edit_title')}</DialogTitle>
           <DialogDescription>
@@ -188,7 +260,7 @@ export function ProductForm({
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4 max-h-[70vh] overflow-y-auto pr-4">
             <FormField
               control={form.control}
               name="name"
@@ -223,6 +295,28 @@ export function ProductForm({
                   <FormLabel>{t('category_label')}</FormLabel>
                   <FormControl>
                     <Input placeholder={t('category_placeholder')} {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="description"
+              render={({ field }) => (
+                <FormItem>
+                    <div className="flex items-center justify-between">
+                        <FormLabel>{t('description_label')}</FormLabel>
+                        <GenerateDescriptionDialog onGenerate={(desc) => form.setValue('description', desc)} form={form}>
+                            <Button type="button" variant="outline" size="sm">
+                                <Sparkles className="mr-2 h-4 w-4" />
+                                {t('generate_ai_button')}
+                            </Button>
+                        </GenerateDescriptionDialog>
+                    </div>
+                  <FormControl>
+                    <Textarea placeholder={t('description_placeholder')} {...field} rows={4} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -276,7 +370,7 @@ export function ProductForm({
               />
 
 
-            <DialogFooter>
+            <DialogFooter className="sticky bottom-0 bg-background pt-4 pb-0">
               <Button
                 type="button"
                 variant="outline"

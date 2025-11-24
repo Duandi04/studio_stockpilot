@@ -33,6 +33,7 @@ export const initialProducts: Omit<Product, 'id'>[] = [
         safetyStock: 10,
         fastMovingThreshold: 25,
         unit: 'pcs',
+        description: 'A robust industrial gearbox designed for heavy-duty applications. Features high-torque output, durable casing, and a sealed design to prevent contamination. Ideal for conveyor systems, mixers, and industrial automation.',
     },
     {
         name: 'Conveyor Belt',
@@ -41,6 +42,7 @@ export const initialProducts: Omit<Product, 'id'>[] = [
         safetyStock: 5,
         fastMovingThreshold: 10,
         unit: 'pcs',
+        description: 'High-strength rubber conveyor belt, reinforced for durability and longevity. Resistant to abrasion and high temperatures. Suitable for material handling in manufacturing and logistics.',
     },
     {
         name: 'Safety Goggles',
@@ -49,6 +51,7 @@ export const initialProducts: Omit<Product, 'id'>[] = [
         safetyStock: 50,
         fastMovingThreshold: 100,
         unit: 'pairs',
+        description: 'Anti-fog, scratch-resistant safety goggles with a comfortable, adjustable strap. Provides full eye protection against impacts and splashes. Meets ANSI Z87.1 standards.',
     },
     {
         name: 'Hydraulic Fluid',
@@ -57,6 +60,7 @@ export const initialProducts: Omit<Product, 'id'>[] = [
         safetyStock: 20,
         fastMovingThreshold: 40,
         unit: 'liters',
+        description: 'Premium AW 46 hydraulic fluid, formulated for high-pressure systems. Provides excellent wear protection, oxidation stability, and thermal resistance for industrial and mobile equipment.',
     },
      {
         name: 'Industrial Control Valve',
@@ -65,6 +69,7 @@ export const initialProducts: Omit<Product, 'id'>[] = [
         safetyStock: 15,
         fastMovingThreshold: 20,
         unit: 'pcs',
+        description: 'A precision-engineered industrial control valve for regulating flow in piping systems. Made from stainless steel for corrosion resistance. Suitable for water, oil, and gas applications.',
     },
 ];
 

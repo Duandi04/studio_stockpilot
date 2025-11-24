@@ -104,32 +104,40 @@ function ProductDetailsDialog({ product, children }: { product: ProductWithStock
                     <DialogTitle>{product.name}</DialogTitle>
                     <DialogDescription>SKU: {product.sku}</DialogDescription>
                 </DialogHeader>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm pt-4">
-                    <div className="font-semibold text-muted-foreground">{t('category')}</div>
-                    <div><Badge variant="outline">{product.category}</Badge></div>
-                    
-                    <div className="font-semibold text-muted-foreground">{t('current_stock')}</div>
-                    <div>{product.stockLevel} {product.unit}</div>
+                <div className="grid grid-cols-1 gap-y-4 text-sm pt-4">
+                   {product.description && (
+                       <div className="bg-muted/50 p-3 rounded-md">
+                           <h4 className="font-semibold mb-2">{t('description')}</h4>
+                            <p className="text-muted-foreground whitespace-pre-wrap">{product.description}</p>
+                       </div>
+                   )}
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                        <div className="font-semibold text-muted-foreground">{t('category')}</div>
+                        <div><Badge variant="outline">{product.category}</Badge></div>
+                        
+                        <div className="font-semibold text-muted-foreground">{t('current_stock')}</div>
+                        <div>{product.stockLevel} {product.unit}</div>
 
-                    <div className="font-semibold text-muted-foreground">{t('safety_stock')}</div>
-                    <div>{product.safetyStock} {product.unit}</div>
-                    
-                    <div className="font-semibold text-muted-foreground">{t('fast_moving_threshold')}</div>
-                    <div>{product.fastMovingThreshold} {product.unit}/90d</div>
+                        <div className="font-semibold text-muted-foreground">{t('safety_stock')}</div>
+                        <div>{product.safetyStock} {product.unit}</div>
+                        
+                        <div className="font-semibold text-muted-foreground">{t('fast_moving_threshold')}</div>
+                        <div>{product.fastMovingThreshold} {product.unit}/90d</div>
 
-                    <div className="font-semibold text-muted-foreground">{t('status')}</div>
-                    <div>
-                        {product.stockLevel < product.safetyStock ? (
-                            <Badge variant="destructive">{t('status_low')}</Badge>
-                        ) : (
-                            <Badge variant="secondary">{t('status_in_stock')}</Badge>
-                        )}
+                        <div className="font-semibold text-muted-foreground">{t('status')}</div>
+                        <div>
+                            {product.stockLevel < product.safetyStock ? (
+                                <Badge variant="destructive">{t('status_low')}</Badge>
+                            ) : (
+                                <Badge variant="secondary">{t('status_in_stock')}</Badge>
+                            )}
+                        </div>
+                        <div className="font-semibold text-muted-foreground">{t('created_at')}</div>
+                        <div>{createdAt ? format(createdAt, 'PPpp') : 'N/A'}</div>
+
+                        <div className="font-semibold text-muted-foreground">{t('last_updated')}</div>
+                        <div>{updatedAt ? format(updatedAt, 'PPpp') : 'N/A'}</div>
                     </div>
-                     <div className="font-semibold text-muted-foreground">{t('created_at')}</div>
-                    <div>{createdAt ? format(createdAt, 'PPpp') : 'N/A'}</div>
-
-                    <div className="font-semibold text-muted-foreground">{t('last_updated')}</div>
-                    <div>{updatedAt ? format(updatedAt, 'PPpp') : 'N/A'}</div>
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={() => setOpen(false)}>{t('close_button')}</Button>

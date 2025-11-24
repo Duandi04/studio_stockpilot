@@ -119,6 +119,9 @@
       "name_placeholder": "例：産業用ギアボックス",
       "category_label": "カテゴリ",
       "category_placeholder": "例：機械部品",
+      "description_label": "説明",
+      "description_placeholder": "詳細な製品説明を入力してください...",
+      "generate_ai_button": "AIで生成",
       "safety_stock_label": "安全在庫",
       "unit_label": "単位",
       "unit_placeholder": "例：個, kg",
@@ -134,9 +137,21 @@
       "toast_save_error_title": "製品の保存中にエラーが発生しました",
       "toast_edit_success_title": "成功",
       "toast_edit_success_desc": "製品「{name}」が更新されました。",
-      "toast_update_error_title": "製品の更新中にエラーが発生しました"
+      "toast_update_error_title": "製品の更新中にエラーが発生しました",
+      "ai_dialog": {
+        "title": "AI説明を生成",
+        "description": "AIがより良い説明を生成するのに役立つ追加の詳細を提供してください。",
+        "product_name": "製品名",
+        "category": "カテゴリ",
+        "not_set": "まだ設定されていません",
+        "details_label": "追加のキーワード/詳細",
+        "details_placeholder": "例：頑丈、防錆、特定の材料や機能...",
+        "cancel": "キャンセル",
+        "generate": "生成"
+      }
     },
     "details_dialog": {
+      "description": "説明",
       "category": "カテゴリ",
       "current_stock": "現在の在庫",
       "safety_stock": "安全在庫",

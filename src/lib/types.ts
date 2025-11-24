@@ -15,6 +15,7 @@ export type Product = {
   safetyStock: number;
   fastMovingThreshold: number;
   unit: string;
+  description?: string;
 };
 
 export type StockMovement = {
