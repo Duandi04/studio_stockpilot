@@ -185,14 +185,12 @@ export function ForecastingClient() {
     const printWindow = window.open('', '', 'height=800,width=800');
     if (printWindow) {
       printWindow.document.write(printContent);
-      
-      // Wait for content to render before printing
-      setTimeout(() => {
-        printWindow.document.close();
+      printWindow.document.close();
+      printWindow.onload = () => {
         printWindow.focus();
         printWindow.print();
         printWindow.close();
-      }, 500); // 500ms delay to ensure rendering
+      }
     }
   };
   
@@ -394,3 +392,5 @@ export function ForecastingClient() {
     </div>
   );
 }
+
+    

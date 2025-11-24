@@ -75,32 +75,31 @@ function StockMovementDetailsDialog({
   const expiryDate = (movement.expiryDate as any)?.toDate?.();
 
   const handlePrintQr = () => {
-    const qrCodeElement = document.getElementById('qr-code-to-print');
-    if (qrCodeElement) {
-      const printWindow = window.open('', '', 'height=400,width=400');
-      if (printWindow) {
-        printWindow.document.write('<html><head><title>Print QR Code</title>');
-        printWindow.document.write(
-          '<style>body { text-align: center; font-family: sans-serif; }</style>'
-        );
-        printWindow.document.write('</head><body>');
-        printWindow.document.write(
-          `<h3>${product?.name || 'Transaction'}</h3>`
-        );
-        printWindow.document.write(
-          `<p>Batch ID: ${movement.batchId.substring(0, 8)}...</p>`
-        );
-        printWindow.document.write(qrCodeElement.innerHTML);
-        printWindow.document.write('</body></html>');
-        
-        // Wait for content to be written before printing
-        setTimeout(() => {
+    const canvas = document.querySelector('#qr-code-to-print canvas') as HTMLCanvasElement;
+    if (canvas) {
+        const qrImage = canvas.toDataURL('image/png');
+        const printWindow = window.open('', '', 'height=400,width=400');
+        if (printWindow) {
+            printWindow.document.write('<html><head><title>Print QR Code</title>');
+            printWindow.document.write('<style>body { text-align: center; font-family: sans-serif; }</style>');
+            printWindow.document.write('</head><body>');
+            printWindow.document.write(`<h3>${product?.name || 'Transaction'}</h3>`);
+            printWindow.document.write(`<p>Batch ID: ${movement.batchId.substring(0, 8)}...</p>`);
+            const img = printWindow.document.createElement('img');
+            img.src = qrImage;
+            img.style.width = '200px';
+            img.style.height = '200px';
+            
+            img.onload = () => {
+                printWindow.document.body.appendChild(img);
+                printWindow.focus();
+                printWindow.print();
+                printWindow.close();
+            };
+            
+            printWindow.document.write('</body></html>');
             printWindow.document.close();
-            printWindow.focus();
-            printWindow.print();
-            printWindow.close();
-        }, 250); // 250ms delay
-      }
+        }
     }
   };
 
@@ -153,7 +152,7 @@ function StockMovementDetailsDialog({
         <div className="flex justify-center items-center flex-col gap-2 pt-4">
           <p className="text-sm font-medium">Batch QR Code</p>
           <div id="qr-code-to-print" className="p-2 bg-white rounded-md inline-block">
-            <QRCode value={movement.batchId} size={128} />
+            <QRCode value={movement.batchId} size={128} renderAs="canvas" />
           </div>
         </div>
         <DialogFooter>
@@ -319,7 +318,7 @@ export function StockMovementsDataTable({
             .map(val => `"${String(val ?? '').replace(/"/g, '""')}"`).join(',');
     });
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
+    const csvContent = 'data:text/csv;charset=utf-t,' + [headers.join(','), ...rows].join('\n');
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
@@ -469,3 +468,5 @@ export function StockMovementsDataTable({
     </Card>
   );
 }
+
+    
