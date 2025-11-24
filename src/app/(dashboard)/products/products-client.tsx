@@ -1,8 +1,7 @@
 
 'use client';
 
-import React, { useState, useContext, useMemo, useEffect } from 'react';
-import Image from 'next/image';
+import React, { useState, useContext, useMemo } from 'react';
 import {
   MoreHorizontal,
   Trash2,
@@ -97,17 +96,7 @@ function ProductDetailsDialog({ product, children }: { product: ProductWithStock
                     <DialogTitle>{product.name}</DialogTitle>
                     <DialogDescription>SKU: {product.sku}</DialogDescription>
                 </DialogHeader>
-                <div className="flex justify-center">
-                    <Image
-                        alt={product.name}
-                        className="aspect-square rounded-md object-cover"
-                        height="128"
-                        src={product.imageUrl}
-                        width="128"
-                        data-ai-hint={product.imageHint}
-                    />
-                </div>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm pt-4">
                     <div className="font-semibold text-muted-foreground">Category</div>
                     <div><Badge variant="outline">{product.category}</Badge></div>
                     
@@ -184,20 +173,6 @@ export function ProductsClient({ products }: ProductsClientProps) {
   }, [products]);
 
   const columns: ColumnDef<ProductWithStock>[] = useMemo(() => [
-    {
-      accessorKey: 'imageUrl',
-      header: () => <span className="sr-only">Image</span>,
-      cell: ({ row }) => (
-        <Image
-          alt={row.original.name}
-          className="aspect-square rounded-md object-cover"
-          height="64"
-          src={row.original.imageUrl}
-          width="64"
-          data-ai-hint={row.original.imageHint}
-        />
-      ),
-    },
     {
       accessorKey: 'name',
       header: ({ column }) => (

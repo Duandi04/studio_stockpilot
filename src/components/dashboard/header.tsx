@@ -17,7 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { LogOut, User as UserIcon, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 
@@ -36,6 +36,9 @@ export function Header({ currentUser }: HeaderProps) {
   };
   
   const getInitials = () => {
+    if (currentUser?.firstName && currentUser.lastName) {
+        return `${currentUser.firstName.charAt(0)}${currentUser.lastName.charAt(0)}`.toUpperCase();
+    }
     if (currentUser?.firstName) {
         return currentUser.firstName.charAt(0).toUpperCase();
     }
@@ -65,7 +68,6 @@ export function Header({ currentUser }: HeaderProps) {
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="relative h-8 w-8 rounded-full">
               <Avatar className="h-9 w-9">
-                {currentUser?.avatar && <AvatarImage src={currentUser.avatar} alt={currentUser.firstName ?? 'User'} />}
                 <AvatarFallback>
                   {getInitials()}
                 </AvatarFallback>

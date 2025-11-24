@@ -2,7 +2,6 @@
 "use client";
 
 import { useMemo, useContext } from "react";
-import Image from "next/image";
 import {
   Card,
   CardContent,
@@ -149,17 +148,7 @@ function ProductTable({ products }: { products: AnalyzedProduct[] }) {
         {products.map((product) => (
           <TableRow key={product.id}>
             <TableCell>
-              <div className="flex items-center gap-4">
-                <Image
-                  alt={product.name}
-                  className="aspect-square rounded-md object-cover"
-                  height="40"
-                  src={product.imageUrl}
-                  width="40"
-                  data-ai-hint={product.imageHint}
-                />
-                <div className="font-medium">{product.name}</div>
-              </div>
+              <div className="font-medium">{product.name}</div>
             </TableCell>
             <TableCell className="text-right">{product.movementCount}</TableCell>
           </TableRow>

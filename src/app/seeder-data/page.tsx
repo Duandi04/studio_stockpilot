@@ -76,7 +76,6 @@ export default function SeederPage() {
               firstName: userData.firstName,
               lastName: userData.lastName,
               role: userData.role,
-              avatar: `https://i.pravatar.cc/150?u=${newUser.uid}`,
             });
             addLog(`✅ Created user and profile: ${userData.email}`);
             await signOut(auth); // Sign out to create the next user
@@ -116,8 +115,6 @@ export default function SeederPage() {
             category: productData.category,
             safetyStock: productData.safetyStock,
             unit: productData.unit,
-            imageUrl: `https://picsum.photos/seed/${productId}/400/400`,
-            imageHint: productData.category.toLowerCase(),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });

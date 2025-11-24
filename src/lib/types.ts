@@ -5,7 +5,6 @@ export type User = {
   lastName: string;
   email: string;
   role: "Admin" | "Stock Manager" | "Employee";
-  avatar: string;
 };
 
 export type Product = {
@@ -15,8 +14,6 @@ export type Product = {
   category: string;
   safetyStock: number;
   unit: string;
-  imageUrl: string;
-  imageHint: string;
 };
 
 export type StockMovement = {

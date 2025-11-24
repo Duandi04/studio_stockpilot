@@ -10,25 +10,22 @@ export const users: Omit<User, 'id'>[] = [
     lastName: "User",
     email: "admin@stockpilot.com",
     role: "Admin",
-    avatar: "/avatars/01.png",
   },
   {
     firstName: "Manager",
     lastName: "Mike",
     email: "manager@stockpilot.com",
     role: "Stock Manager",
-    avatar: "/avatars/02.png",
   },
   {
     firstName: "Employee",
     lastName: "Emily",
     email: "employee@stockpilot.com",
     role: "Employee",
-    avatar: "/avatars/03.png",
   },
 ];
 
-export const initialProducts: Omit<Product, 'id' | 'imageUrl' | 'imageHint'>[] = [
+export const initialProducts: Omit<Product, 'id'>[] = [
     {
         name: 'Industrial Gearbox',
         sku: 'IGB-001',

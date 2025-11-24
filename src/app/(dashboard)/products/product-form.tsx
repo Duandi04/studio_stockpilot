@@ -8,7 +8,7 @@ import { z } from 'zod';
 import {
   collection,
   doc,
-  writeBatch,
+  setDoc,
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore';
@@ -35,7 +35,6 @@ import { Input } from '@/components/ui/input';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Product } from '@/lib/types';
-import Image from 'next/image';
 
 const productSchema = z.object({
   name: z.string().min(1, 'Product name is required.'),
@@ -122,8 +121,6 @@ export function ProductForm({
         category: data.category,
         unit: data.unit,
         safetyStock: data.safetyStock,
-        imageUrl: `https://picsum.photos/seed/${productId}/400/400`,
-        imageHint: data.category.toLowerCase().split(' ')[0] || 'product',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -170,15 +167,10 @@ export function ProductForm({
       }
   }
 
-  const placeholderImageUrl = mode === 'edit' && product 
-    ? product.imageUrl 
-    : `https://picsum.photos/seed/${form.watch('sku') || 'new'}/400/400`;
-
-
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="sm:max-w-[625px]">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{mode === 'add' ? 'Add New Product' : 'Edit Product'}</DialogTitle>
           <DialogDescription>
@@ -188,44 +180,33 @@ export function ProductForm({
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="flex gap-6 items-start">
-                 <div className="flex flex-col items-center gap-2">
-                    <FormLabel>Image</FormLabel>
-                    <div className="w-32 h-32 border rounded-md flex items-center justify-center bg-muted overflow-hidden">
-                        <Image src={placeholderImageUrl} alt="Product placeholder" width={128} height={128} className="object-cover w-full h-full" />
-                    </div>
-                    <p className="text-xs text-muted-foreground text-center">A placeholder image will be used.</p>
-                </div>
-                <div className="flex-1 space-y-4">
-                    <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Name</FormLabel>
-                        <FormControl>
-                            <Input placeholder="e.g., Industrial Gearbox" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                    <FormField
-                    control={form.control}
-                    name="sku"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>SKU</FormLabel>
-                        <FormControl>
-                            <Input placeholder="IGB-001" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                </div>
-            </div>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                  <FormItem>
+                  <FormLabel>Name</FormLabel>
+                  <FormControl>
+                      <Input placeholder="e.g., Industrial Gearbox" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                  </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="sku"
+              render={({ field }) => (
+                  <FormItem>
+                  <FormLabel>SKU</FormLabel>
+                  <FormControl>
+                      <Input placeholder="IGB-001" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                  </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="category"

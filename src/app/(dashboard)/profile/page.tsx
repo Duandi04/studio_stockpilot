@@ -25,7 +25,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useFirestore } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
@@ -118,12 +118,11 @@ export default function ProfilePage() {
             <CardContent className="space-y-6">
                 <FormItem className="flex items-center gap-6">
                     <Avatar className="h-20 w-20">
-                        <AvatarImage src={currentUser?.avatar} />
                         <AvatarFallback>{getInitials()}</AvatarFallback>
                     </Avatar>
                     <div className="flex flex-col gap-2">
                         <FormLabel>Profile Picture</FormLabel>
-                        <p className="text-xs text-muted-foreground">Avatar is generated automatically.</p>
+                        <p className="text-xs text-muted-foreground">Avatar is generated based on your initials.</p>
                     </div>
                 </FormItem>
               <div className="grid sm:grid-cols-2 gap-4">

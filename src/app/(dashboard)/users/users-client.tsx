@@ -2,7 +2,6 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import Image from 'next/image';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -13,7 +12,6 @@ import {
   ColumnDef,
   ColumnFiltersState,
   SortingState,
-  VisibilityState,
   flexRender,
   getCoreRowModel,
   getFilteredRowModel,
@@ -22,7 +20,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 
-import { MoreHorizontal, PlusCircle, Trash2, Loader2, Pencil, Eye as EyeIcon, ChevronDown, Filter } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Trash2, Loader2, Pencil, Eye as EyeIcon, Filter } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -86,7 +84,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import type { User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 interface UsersClientProps {
   users: User[];
@@ -166,7 +164,6 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
         lastName: data.lastName,
         email: data.email,
         role: data.role,
-        avatar: `https://i.pravatar.cc/150?u=${newUser.uid}`,
       });
 
       toast({
@@ -325,7 +322,6 @@ function UserDetailsDialog({ user, children }: { user: User | null; children: Re
                 </DialogHeader>
                 <div className="flex flex-col items-center gap-4 pt-4">
                      <Avatar className="h-24 w-24">
-                        <AvatarImage src={user.avatar} alt={`${user.firstName} ${user.lastName}`} />
                         <AvatarFallback className="text-3xl">{getInitials(user)}</AvatarFallback>
                     </Avatar>
                     <div className="text-center">
@@ -393,7 +389,6 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
         cell: ({ row }) => (
             <div className="flex items-center gap-4">
                 <Avatar className="h-10 w-10">
-                    <AvatarImage src={row.original.avatar || `https://i.pravatar.cc/150?u=${row.original.id}`} alt={row.original.firstName} />
                     <AvatarFallback>{(row.original.firstName?.charAt(0) || '') + (row.original.lastName?.charAt(0) || '')}</AvatarFallback>
                 </Avatar>
                 <span className="font-medium">{row.original.firstName} {row.original.lastName}</span>
@@ -646,4 +641,3 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
   );
 }
 
-    
