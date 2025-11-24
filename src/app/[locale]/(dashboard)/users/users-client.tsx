@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo, useContext } from 'react';
@@ -6,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth, useFirestore, errorEmitter, FirestorePermissionError } from '@/firebase';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
 import { doc, deleteDoc, setDoc, updateDoc } from 'firebase/firestore';
 import {
   ColumnDef,
@@ -205,6 +204,26 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
     }
   }
 
+  const handlePasswordReset = async () => {
+    if (!auth || !user?.email) {
+      toast({ variant: 'destructive', title: t('toast_edit_error_title'), description: t('toast_edit_error_desc') });
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, user.email);
+      toast({
+        title: t('toast_password_reset_success_title'),
+        description: t('toast_password_reset_success_desc', { email: user.email }),
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: t('toast_password_reset_error_title'),
+        description: error.message,
+      });
+    }
+  };
+
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -280,7 +299,7 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>{t('role_label')}</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value} disabled={currentUser?.role === 'Admin' && user?.role === 'Owner'}>
+                  <Select onValueChange={field.onChange} value={field.value} disabled={(currentUser?.role === 'Admin' && user?.role === 'Owner') || user?.id === currentUser?.id}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder={t('role_placeholder')} />
@@ -299,6 +318,11 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
               )}
             />
             <DialogFooter>
+              {mode === 'edit' && (
+                <Button type="button" variant="secondary" onClick={handlePasswordReset} className="mr-auto">
+                    {t('reset_password_button')}
+                </Button>
+              )}
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t('cancel_button')}</Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
@@ -654,3 +678,5 @@ export function UsersClient({ users, currentUser }: UsersClientProps) {
     </>
   );
 }
+
+    
