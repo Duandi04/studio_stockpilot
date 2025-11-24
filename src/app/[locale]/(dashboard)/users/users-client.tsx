@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useContext } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -86,6 +86,7 @@ import type { User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useTranslations } from 'next-intl';
+import { UserContext } from '@/context/user-context';
 
 interface UsersClientProps {
   users: User[];
@@ -108,6 +109,7 @@ type UserEditFormData = z.infer<typeof userEditSchema>;
 
 function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', user?: User, children: React.ReactNode }) {
   const t = useTranslations("UsersPage.form");
+  const { currentUser } = useContext(UserContext);
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -287,7 +289,9 @@ function UserForm({ mode = 'add', user, children }: { mode?: 'add' | 'edit', use
                     <SelectContent>
                       <SelectItem value="Stock Manager">{t('role_manager')}</SelectItem>
                       <SelectItem value="Admin">{t('role_admin')}</SelectItem>
-                      <SelectItem value="Owner">{t('role_owner')}</SelectItem>
+                      {currentUser?.role === 'Owner' && (
+                        <SelectItem value="Owner">{t('role_owner')}</SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                   <FormMessage />
