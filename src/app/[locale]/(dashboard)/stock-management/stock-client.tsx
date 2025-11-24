@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
@@ -290,12 +291,20 @@ export function StockClient({
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!html5QrCodeRef.current) {
-        html5QrCodeRef.current = new Html5Qrcode(QR_SCANNER_ID, false);
+    // Use a temporary element for file scanning as the primary element might not be in the DOM
+    const fileScannerElementId = "file-scanner-region";
+    let fileScannerElement = document.getElementById(fileScannerElementId);
+    if (!fileScannerElement) {
+        fileScannerElement = document.createElement('div');
+        fileScannerElement.id = fileScannerElementId;
+        fileScannerElement.style.display = 'none';
+        document.body.appendChild(fileScannerElement);
     }
     
+    const fileQrCode = new Html5Qrcode(fileScannerElementId);
+
     try {
-        const decodedText = await html5QrCodeRef.current.scanFile(file, false);
+        const decodedText = await fileQrCode.scanFile(file, false);
         handleScanSuccess(decodedText);
     } catch (error) {
         console.error("Failed to scan image:", error);
@@ -307,6 +316,9 @@ export function StockClient({
     } finally {
         if(fileInputRef.current) {
             fileInputRef.current.value = '';
+        }
+        if (fileScannerElement) {
+            fileScannerElement.remove();
         }
     }
   };
