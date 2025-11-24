@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -47,10 +47,8 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { StockMovementsDataTable } from './stock-movements-data-table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import QrScanner from 'react-qr-scanner';
+import { QrScannerComponent } from '@/components/dashboard/qr-scanner';
 import { useTranslations } from 'next-intl';
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-
 
 interface StockClientProps {
   products: Product[];
@@ -81,8 +79,6 @@ export function StockClient({
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isScanning, setIsScanning] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
 
   const incomingForm = useForm<z.infer<typeof incomingSchema>>({
     resolver: zodResolver(incomingSchema),
@@ -204,15 +200,6 @@ export function StockClient({
     }
   };
 
-  const handleSafeScan = (result: { text: string } | null) => {
-    // This is a defensive wrapper. The onScan prop can be called with null.
-    // We only proceed if we have a valid result with a text property.
-    if (result && result.text) {
-      handleScanSuccess(result.text);
-    }
-    // If result is null or doesn't have text, we do nothing.
-  };
-
   const handleScanSuccess = (scannedText: string) => {
     if (!scannedText || typeof scannedText !== 'string' || !scannedText.trim()) {
         return; // Silently ignore empty or invalid scans
@@ -260,24 +247,6 @@ export function StockClient({
       title: title,
       description: description,
     });
-  };
-
-  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    // The react-qr-scanner does not export a method for scanning images directly.
-    // We will need to use a different library or a custom implementation for this.
-    // For now, we will notify the user.
-    toast({
-      title: "Image Scan Not Implemented",
-      description: "Scanning from an image file is not yet supported with this scanner.",
-    });
-
-  };
-
-  const handleUploadClick = () => {
-    fileInputRef.current?.click();
   };
   
   return (
@@ -517,32 +486,7 @@ export function StockClient({
                     {t('scan_dialog_desc')}
                 </DialogDescription>
             </DialogHeader>
-            <div className="p-4 rounded-lg overflow-hidden relative aspect-square bg-muted flex items-center justify-center">
-                {isScanning && (
-                    <QrScanner
-                        onScan={handleSafeScan}
-                        onError={handleScanError}
-                        constraints={{
-                            video: {
-                                facingMode: 'environment'
-                            }
-                        }}
-                        style={{ width: '100%', height: '100%' }}
-                    />
-                )}
-                 <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
-            </div>
-             <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileChange}
-              accept="image/*"
-              className="hidden"
-            />
-            <Button variant="outline" onClick={handleUploadClick}>
-              <Upload className="mr-2 h-4 w-4" />
-              {t('upload_button')}
-            </Button>
+            <QrScannerComponent onScanSuccess={handleScanSuccess} onScanError={handleScanError} />
              <Button variant="outline" onClick={() => setIsScanning(false)}>
                 <X className="mr-2 h-4 w-4" />
                 {t('cancel_button')}
@@ -555,4 +499,3 @@ export function StockClient({
     </div>
   );
 }
-
