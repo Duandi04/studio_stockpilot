@@ -1,0 +1,24 @@
+diff --git a/node_modules/react-qr-scanner/dist/react-qr-scanner.umd.js b/node_modules/react-qr-scanner/dist/react-qr-scanner.umd.js
+index 548483b..569c766 100644
+--- a/node_modules/react-qr-scanner/dist/react-qr-scanner.umd.js
++++ b/node_modules/react-qr-scanner/dist/react-qr-scanner.umd.js
+@@ -1348,7 +1348,7 @@
+                 _this.worker.postMessage({
+                   type: 'decode',
+                   data: imageData
+-                });
++                }); 
+ 
+                 _this.worker.onmessage = function (e) {
+                   var data = e.data;
+@@ -1356,7 +1356,7 @@
+                     case 'decoded':
+                       var result = data.payload;
+ 
+                       if (result) {
+-                        var decoded = JSON.parse(result);
++                        var decoded = JSON.parse(result || '{}');
+ 
+                         if (decoded.chunks) {
+                           var chunks = decoded.chunks;
+

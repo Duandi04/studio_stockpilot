@@ -1,6 +1,7 @@
+
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -37,6 +38,7 @@ import {
   CalendarIcon,
   X,
   Upload,
+  VideoOff,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -46,8 +48,11 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { StockMovementsDataTable } from './stock-movements-data-table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import QrScanner from 'react-qr-scanner';
+import QrScanner from 'qr-scanner';
+import { Html5QrcodeScanner, Html5Qrcode } from 'html5-qrcode';
 import { useTranslations } from 'next-intl';
+
+const QR_SCANNER_ID = "qr-code-reader";
 
 interface StockClientProps {
   products: Product[];
@@ -203,22 +208,13 @@ export function StockClient({
     }
   };
 
-  const handleSafeScan = (result: { text: string } | null) => {
-    // This is the definitive fix. We only proceed if the result is a valid object
-    // with a non-empty text property. This prevents any 'undefined' or 'null'
-    // from causing an internal JSON.parse error in the library.
-    if (result && typeof result === 'object' && typeof result.text === 'string' && result.text.trim()) {
-      handleScanSuccess(result.text);
-    }
-  };
-
-  const handleScanSuccess = (scannedText: string) => {
+  const handleScanSuccess = useCallback((scannedText: string) => {
     const scannedBatchId = scannedText.trim();
     const isValidBatch = batches.some(b => b.id === scannedBatchId && b.remainingQuantity > 0);
 
     if (isValidBatch) {
       outgoingForm.setValue('batchId', scannedBatchId);
-      setIsScanning(false);
+      setIsScanning(false); // Close dialog on success
       toast({
         title: t('toast_scan_success_title'),
         description: t('toast_scan_success_desc', { batchId: scannedBatchId.substring(0, 8) }),
@@ -230,41 +226,57 @@ export function StockClient({
         description: t('toast_invalid_batch_desc'),
       });
     }
-  };
+  }, [batches, outgoingForm, t]);
 
-  const handleScanError = (error: any) => {
-    console.error('QR Scan Error:', error);
-    // Ignore benign errors or errors that fire when no QR is in view
-    if (error && error.name !== 'NotFoundException') {
-        let title = t('toast_scan_error_title');
-        let description = t('toast_scan_error_desc');
-
-        if (error.name === 'NotAllowedError') {
-            title = t('toast_camera_denied_title');
-            description = t('toast_camera_denied_desc');
-        } else if (error.name === 'NotFoundError') {
-            title = t('toast_camera_not_found_title');
-            description = t('toast_camera_not_found_desc');
-        } else if (error.name === 'NotReadableError' || error.name === 'OverconstrainedError') {
-            title = t('toast_camera_start_error_title');
-            description = t('toast_camera_start_error_desc');
-        }
-        
-        toast({
-        variant: 'destructive',
-        title: title,
-        description: description,
-        });
+  useEffect(() => {
+    let scanner: Html5Qrcode | null = null;
+    if (isScanning) {
+        scanner = new Html5Qrcode(QR_SCANNER_ID);
+        const startScanner = async () => {
+            try {
+                await scanner.start(
+                    { facingMode: "environment" },
+                    { 
+                        fps: 10, 
+                        qrbox: { width: 250, height: 250 }
+                    },
+                    (decodedText, _) => {
+                        // success
+                        handleScanSuccess(decodedText);
+                        // No need to stop manually, it will be stopped in cleanup
+                    },
+                    (errorMessage) => {
+                        // parse error, ignore.
+                    }
+                );
+            } catch (err: any) {
+                 toast({
+                    variant: 'destructive',
+                    title: t('toast_camera_start_error_title'),
+                    description: t('toast_camera_start_error_desc')
+                });
+                console.error("Could not start scanner", err);
+            }
+        };
+        startScanner();
     }
-  };
+
+    return () => {
+        if (scanner && scanner.isScanning) {
+            scanner.stop().catch(err => {
+                console.error("Failed to stop scanner", err);
+            });
+        }
+    }
+  }, [isScanning, handleScanSuccess, t]);
+
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
     try {
-        const QrScannerLib = (await import('qr-scanner')).default;
-        const result = await QrScannerLib.scanImage(file, { returnDetailedScanResult: true });
+        const result = await QrScanner.scanImage(file, { returnDetailedScanResult: true });
         handleScanSuccess(result.data);
     } catch (error) {
         console.error("Failed to scan image:", error);
@@ -520,21 +532,7 @@ export function StockClient({
                 </DialogDescription>
             </DialogHeader>
             <div className="p-4 rounded-lg overflow-hidden relative aspect-square bg-muted flex items-center justify-center">
-                {isScanning && (
-                    <>
-                         <QrScanner
-                            onScan={handleSafeScan}
-                            onError={handleScanError}
-                            constraints={{
-                                video: {
-                                    facingMode: 'environment'
-                                }
-                            }}
-                            style={{ width: '100%', height: '100%' }}
-                        />
-                        <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
-                    </>
-                )}
+                <div id={QR_SCANNER_ID} className="w-full h-full" />
             </div>
              <input
               type="file"
