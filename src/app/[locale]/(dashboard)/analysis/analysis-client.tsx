@@ -25,8 +25,6 @@ import { UserContext } from "@/context/user-context";
 import { useTranslations } from "next-intl";
 import { subDays } from 'date-fns';
 
-// A product is "Fast-Moving" if it sells more than 50 units in the last 90 days.
-const FAST_MOVING_THRESHOLD = 50; 
 const ANALYSIS_DAYS = 90;
 
 type AnalyzedProduct = Product & {
@@ -63,21 +61,19 @@ export function AnalysisClient() {
     if (!products || !stockMovements) return [];
 
     return products.map((product) => {
-      // Filter outgoing movements for the current product from the already time-filtered list
       const outgoingMovements = stockMovements.filter(
         (m) => m.productId === product.id && m.type === 'outgoing'
       );
       
-      // Sum the total quantity sold for that product in the last 90 days
       const totalQuantitySold = outgoingMovements.reduce((acc, m) => acc + m.quantity, 0);
 
-      // Determine status based on the quantity sold against the threshold
+      // Use the per-product threshold for analysis
       const status =
-        totalQuantitySold > FAST_MOVING_THRESHOLD ? "Fast-Moving" : "Slow-Moving";
+        totalQuantitySold > product.fastMovingThreshold ? "Fast-Moving" : "Slow-Moving";
 
       return {
         ...product,
-        movementCount: totalQuantitySold, // This now represents total units sold in the period
+        movementCount: totalQuantitySold,
         status,
       };
     });

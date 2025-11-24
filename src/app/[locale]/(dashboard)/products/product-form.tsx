@@ -30,6 +30,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormDescription,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Loader2 } from 'lucide-react';
@@ -42,6 +43,7 @@ const productSchema = z.object({
   sku: z.string().min(1, 'SKU is required.'),
   category: z.string().min(1, 'Category is required.'),
   safetyStock: z.coerce.number().min(0).default(5),
+  fastMovingThreshold: z.coerce.number().min(1).default(25),
   unit: z.string().min(1, 'Unit is required.'),
 });
 
@@ -77,6 +79,7 @@ export function ProductForm({
           sku: product.sku,
           category: product.category,
           safetyStock: product.safetyStock,
+          fastMovingThreshold: product.fastMovingThreshold,
           unit: product.unit,
         });
       } else {
@@ -85,6 +88,7 @@ export function ProductForm({
           sku: '',
           category: '',
           safetyStock: 5,
+          fastMovingThreshold: 25,
           unit: 'pcs',
         });
       }
@@ -123,6 +127,7 @@ export function ProductForm({
         category: data.category,
         unit: data.unit,
         safetyStock: data.safetyStock,
+        fastMovingThreshold: data.fastMovingThreshold,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -151,6 +156,7 @@ export function ProductForm({
             sku: data.sku,
             category: data.category,
             safetyStock: data.safetyStock,
+            fastMovingThreshold: data.fastMovingThreshold,
             unit: data.unit,
             updatedAt: serverTimestamp(),
         });
@@ -224,7 +230,7 @@ export function ProductForm({
             />
             
             <div className="grid grid-cols-2 gap-4">
-              <FormField
+               <FormField
                 control={form.control}
                 name="safetyStock"
                 render={({ field }) => (
@@ -251,6 +257,24 @@ export function ProductForm({
                 )}
               />
             </div>
+            
+             <FormField
+                control={form.control}
+                name="fastMovingThreshold"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('fast_moving_label')}</FormLabel>
+                    <FormControl>
+                      <Input type="number" {...field} />
+                    </FormControl>
+                     <FormDescription>
+                      {t('fast_moving_desc')}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
 
             <DialogFooter>
               <Button

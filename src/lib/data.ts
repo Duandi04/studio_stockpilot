@@ -31,6 +31,7 @@ export const initialProducts: Omit<Product, 'id'>[] = [
         sku: 'IGB-001',
         category: 'Machinery Parts',
         safetyStock: 10,
+        fastMovingThreshold: 25,
         unit: 'pcs',
     },
     {
@@ -38,6 +39,7 @@ export const initialProducts: Omit<Product, 'id'>[] = [
         sku: 'CVB-002',
         category: 'Automation',
         safetyStock: 5,
+        fastMovingThreshold: 10,
         unit: 'pcs',
     },
     {
@@ -45,6 +47,7 @@ export const initialProducts: Omit<Product, 'id'>[] = [
         sku: 'SGY-003',
         category: 'Safety Equipment',
         safetyStock: 50,
+        fastMovingThreshold: 100,
         unit: 'pairs',
     },
     {
@@ -52,6 +55,7 @@ export const initialProducts: Omit<Product, 'id'>[] = [
         sku: 'HDF-004',
         category: 'Consumables',
         safetyStock: 20,
+        fastMovingThreshold: 40,
         unit: 'liters',
     },
      {
@@ -59,6 +63,7 @@ export const initialProducts: Omit<Product, 'id'>[] = [
         sku: 'ICV-005',
         category: 'Machinery Parts',
         safetyStock: 15,
+        fastMovingThreshold: 20,
         unit: 'pcs',
     },
 ];

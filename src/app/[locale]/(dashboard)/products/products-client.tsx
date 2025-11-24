@@ -107,6 +107,9 @@ function ProductDetailsDialog({ product, children }: { product: ProductWithStock
 
                     <div className="font-semibold text-muted-foreground">{t('safety_stock')}</div>
                     <div>{product.safetyStock} {product.unit}</div>
+                    
+                    <div className="font-semibold text-muted-foreground">{t('fast_moving_threshold')}</div>
+                    <div>{product.fastMovingThreshold} {product.unit}/90d</div>
 
                     <div className="font-semibold text-muted-foreground">{t('status')}</div>
                     <div>

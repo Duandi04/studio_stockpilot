@@ -13,6 +13,7 @@ export type Product = {
   sku: string;
   category: string;
   safetyStock: number;
+  fastMovingThreshold: number;
   unit: string;
 };
 
