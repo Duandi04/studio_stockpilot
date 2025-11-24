@@ -566,5 +566,3 @@ export function StockClient({
     </div>
   );
 }
-
-    
