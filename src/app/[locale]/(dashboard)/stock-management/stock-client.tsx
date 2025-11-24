@@ -1,7 +1,6 @@
-
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -205,17 +204,15 @@ export function StockClient({
   };
 
   const handleSafeScan = (result: { text: string } | null) => {
-    if (!result) {
-      return;
+    // This is the definitive fix. We only proceed if the result is a valid object
+    // with a non-empty text property. This prevents any 'undefined' or 'null'
+    // from causing an internal JSON.parse error in the library.
+    if (result && typeof result === 'object' && typeof result.text === 'string' && result.text.trim()) {
+      handleScanSuccess(result.text);
     }
-    handleScanSuccess(result.text);
   };
 
   const handleScanSuccess = (scannedText: string) => {
-    if (!scannedText || typeof scannedText !== 'string' || !scannedText.trim()) {
-        return; // Silently ignore empty or invalid scans
-    }
-    
     const scannedBatchId = scannedText.trim();
     const isValidBatch = batches.some(b => b.id === scannedBatchId && b.remainingQuantity > 0);
 
@@ -237,10 +234,11 @@ export function StockClient({
 
   const handleScanError = (error: any) => {
     console.error('QR Scan Error:', error);
-    let title = t('toast_scan_error_title');
-    let description = t('toast_scan_error_desc');
+    // Ignore benign errors or errors that fire when no QR is in view
+    if (error && error.name !== 'NotFoundException') {
+        let title = t('toast_scan_error_title');
+        let description = t('toast_scan_error_desc');
 
-    if (error) {
         if (error.name === 'NotAllowedError') {
             title = t('toast_camera_denied_title');
             description = t('toast_camera_denied_desc');
@@ -251,13 +249,13 @@ export function StockClient({
             title = t('toast_camera_start_error_title');
             description = t('toast_camera_start_error_desc');
         }
+        
+        toast({
+        variant: 'destructive',
+        title: title,
+        description: description,
+        });
     }
-    
-    toast({
-      variant: 'destructive',
-      title: title,
-      description: description,
-    });
   };
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -265,8 +263,8 @@ export function StockClient({
     if (!file) return;
 
     try {
-        const QrScanner = (await import('qr-scanner')).default;
-        const result = await QrScanner.scanImage(file, { returnDetailedScanResult: true });
+        const QrScannerLib = (await import('qr-scanner')).default;
+        const result = await QrScannerLib.scanImage(file, { returnDetailedScanResult: true });
         handleScanSuccess(result.data);
     } catch (error) {
         console.error("Failed to scan image:", error);
@@ -523,18 +521,20 @@ export function StockClient({
             </DialogHeader>
             <div className="p-4 rounded-lg overflow-hidden relative aspect-square bg-muted flex items-center justify-center">
                 {isScanning && (
-                    <QrScanner
-                        onScan={handleSafeScan}
-                        onError={handleScanError}
-                        constraints={{
-                            video: {
-                                facingMode: 'environment'
-                            }
-                        }}
-                        style={{ width: '100%', height: '100%' }}
-                    />
+                    <>
+                         <QrScanner
+                            onScan={handleSafeScan}
+                            onError={handleScanError}
+                            constraints={{
+                                video: {
+                                    facingMode: 'environment'
+                                }
+                            }}
+                            style={{ width: '100%', height: '100%' }}
+                        />
+                        <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
+                    </>
                 )}
-                 <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
             </div>
              <input
               type="file"
