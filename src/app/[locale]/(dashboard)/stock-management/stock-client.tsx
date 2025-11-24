@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -211,8 +212,9 @@ export function StockClient({
   const handleScanSuccess = (result: QrScanner.ScanResult | string) => {
     const scannedText = typeof result === 'string' ? result : result.data;
     
+    // Defensive check to ensure we have a valid, non-empty string.
     if (!scannedText || typeof scannedText !== 'string' || !scannedText.trim()) {
-        // Silently ignore empty or invalid scans
+        // Silently ignore empty or invalid scans to prevent errors.
         return;
     }
     
@@ -241,14 +243,16 @@ export function StockClient({
     let description = t('toast_scan_error_desc');
 
     if (error) {
-        if (error.name === 'NotAllowedError' || error === 'NotAllowedError') {
+        // Standard DOMException names from getUserMedia
+        if (error.name === 'NotAllowedError') {
             title = t('toast_camera_denied_title');
             description = t('toast_camera_denied_desc');
             setHasCameraPermission(false);
-        } else if (error.name === 'NotFoundError' || (error.message && error.message.includes('Device not found'))) {
+        } else if (error.name === 'NotFoundError') {
             title = t('toast_camera_not_found_title');
             description = t('toast_camera_not_found_desc');
-        } else if (error.message && (error.message.toLowerCase().includes('could not start video source') || error === 'Scanner error: NotAllowedError')) {
+            setHasCameraPermission(false);
+        } else if (error.name === 'NotReadableError' || error.name === 'OverconstrainedError') {
             title = t('toast_camera_start_error_title');
             description = t('toast_camera_start_error_desc');
             setHasCameraPermission(false);
@@ -262,46 +266,44 @@ export function StockClient({
     });
     
     setIsCameraLoading(false);
-    setIsScanning(false);
+    // Do not close the scanner on error, let the user decide.
+    // setIsScanning(false);
   };
   
-   useEffect(() => {
+  useEffect(() => {
     if (!isScanning) return;
 
     let qrScanner: QrScanner | null = null;
-    let stream: MediaStream | null = null;
-    let animationFrameId: number;
-
+    
     const startScanner = async () => {
         if (!videoRef.current) return;
         setIsCameraLoading(true);
         setHasCameraPermission(true);
 
         try {
-            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+            await QrScanner.hasCamera();
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
             videoRef.current.srcObject = stream;
-            
-            // Wait for video to start playing to get dimensions
-            await videoRef.current.play();
-            setIsCameraLoading(false);
 
             qrScanner = new QrScanner(
                 videoRef.current,
                 handleScanSuccess,
                 {
                     onDecodeError: (err) => {
-                        // Ignore common "No QR code found" errors to avoid spamming toast
-                        if (err.toLowerCase().includes('no qr code found')) return;
+                        if (String(err).toLowerCase().includes('no qr code found')) return;
                         handleScanError(err);
                     },
                     highlightScanRegion: true,
                     highlightCodeOutline: true,
                 }
             );
-            await qrScanner.start();
 
+            await qrScanner.start();
+            
         } catch (err) {
             handleScanError(err);
+        } finally {
+            setIsCameraLoading(false);
         }
     };
     
@@ -311,12 +313,11 @@ export function StockClient({
         if (qrScanner) {
             qrScanner.stop();
             qrScanner.destroy();
-        }
-        if (stream) {
-            stream.getTracks().forEach(track => track.stop());
-        }
-        if (animationFrameId) {
-            cancelAnimationFrame(animationFrameId);
+            const videoElem = videoRef.current;
+            if (videoElem && videoElem.srcObject) {
+              (videoElem.srcObject as MediaStream).getTracks().forEach(track => track.stop());
+              videoElem.srcObject = null;
+            }
         }
     };
 }, [isScanning]);
@@ -618,3 +619,4 @@ export function StockClient({
     </div>
   );
 }
+
