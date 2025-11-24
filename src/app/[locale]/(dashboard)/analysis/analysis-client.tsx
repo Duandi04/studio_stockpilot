@@ -18,14 +18,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
-import { collection } from "firebase/firestore";
+import { collection, query, where, Timestamp } from "firebase/firestore";
 import type { Product, StockMovement } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserContext } from "@/context/user-context";
 import { useTranslations } from "next-intl";
+import { subDays } from 'date-fns';
 
-// Define a simple threshold for classification
-const FAST_MOVING_THRESHOLD = 5; // More than 5 "outgoing" movements
+// A product is "Fast-Moving" if it sells more than 50 units in the last 90 days.
+const FAST_MOVING_THRESHOLD = 50; 
+const ANALYSIS_DAYS = 90;
 
 type AnalyzedProduct = Product & {
   movementCount: number;
@@ -45,29 +47,37 @@ export function AnalysisClient() {
   const { data: products, isLoading: productsLoading } =
     useCollection<Product>(productsQuery);
 
-  const stockMovementsQuery = useMemoFirebase(
-    () => (firestore && isCurrentUserAdmin ? collection(firestore, "stock_movements") : null),
-    [firestore, isCurrentUserAdmin]
-  );
+  const recentMovementsQuery = useMemoFirebase(() => {
+    if (!firestore || !isCurrentUserAdmin) return null;
+    const ninetyDaysAgo = subDays(new Date(), ANALYSIS_DAYS);
+    return query(
+      collection(firestore, "stock_movements"),
+      where('date', '>=', Timestamp.fromDate(ninetyDaysAgo))
+    );
+  }, [firestore, isCurrentUserAdmin]);
+
   const { data: stockMovements, isLoading: movementsLoading } =
-    useCollection<StockMovement>(stockMovementsQuery);
+    useCollection<StockMovement>(recentMovementsQuery);
 
   const analyzedProducts = useMemo(() => {
     if (!products || !stockMovements) return [];
 
     return products.map((product) => {
+      // Filter outgoing movements for the current product from the already time-filtered list
       const outgoingMovements = stockMovements.filter(
         (m) => m.productId === product.id && m.type === 'outgoing'
       );
       
-      const movementCount = outgoingMovements.reduce((acc, m) => acc + m.quantity, 0);
+      // Sum the total quantity sold for that product in the last 90 days
+      const totalQuantitySold = outgoingMovements.reduce((acc, m) => acc + m.quantity, 0);
 
+      // Determine status based on the quantity sold against the threshold
       const status =
-        movementCount >= FAST_MOVING_THRESHOLD ? "Fast-Moving" : "Slow-Moving";
+        totalQuantitySold > FAST_MOVING_THRESHOLD ? "Fast-Moving" : "Slow-Moving";
 
       return {
         ...product,
-        movementCount,
+        movementCount: totalQuantitySold, // This now represents total units sold in the period
         status,
       };
     });
@@ -108,7 +118,7 @@ export function AnalysisClient() {
       <Card>
         <CardHeader>
           <CardTitle>{t('fast_moving_title')}</CardTitle>
-          <CardDescription>{t('fast_moving_desc')}</CardDescription>
+          <CardDescription>{t('fast_moving_desc', { days: ANALYSIS_DAYS })}</CardDescription>
         </CardHeader>
         <CardContent>
           <ProductTable products={fastMoving} />
@@ -118,7 +128,7 @@ export function AnalysisClient() {
         <CardHeader>
           <CardTitle>{t('slow_moving_title')}</CardTitle>
           <CardDescription>
-            {t('slow_moving_desc')}
+            {t('slow_moving_desc', { days: ANALYSIS_DAYS })}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -144,7 +154,7 @@ function ProductTable({ products }: { products: AnalyzedProduct[] }) {
       <TableHeader>
         <TableRow>
           <TableHead>{t('table_product')}</TableHead>
-          <TableHead className="text-right">{t('table_units_sold')}</TableHead>
+          <TableHead className="text-right">{t('table_units_sold', { days: ANALYSIS_DAYS })}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>

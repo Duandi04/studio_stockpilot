@@ -84,12 +84,12 @@
     "access_denied_title": "Access Denied",
     "access_denied_desc": "Viewing stock analysis is restricted to Administrators.",
     "fast_moving_title": "Fast-Moving Stock",
-    "fast_moving_desc": "Products with high sales volume.",
+    "fast_moving_desc": "Products with high sales volume in the last {days} days.",
     "slow_moving_title": "Slow-Moving Stock",
-    "slow_moving_desc": "Products with low sales volume. Consider markdowns or promotions.",
+    "slow_moving_desc": "Products with low sales volume in the last {days} days. Consider markdowns or promotions.",
     "no_products": "No products in this category.",
     "table_product": "Product",
-    "table_units_sold": "Units Sold"
+    "table_units_sold": "Units Sold (last {days}d)"
   },
   "ProductsPage": {
     "title": "Products",

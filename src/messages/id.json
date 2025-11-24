@@ -84,12 +84,12 @@
     "access_denied_title": "Akses Ditolak",
     "access_denied_desc": "Melihat analisis stok hanya untuk Administrator.",
     "fast_moving_title": "Stok Bergerak Cepat",
-    "fast_moving_desc": "Produk dengan volume penjualan tinggi.",
+    "fast_moving_desc": "Produk dengan volume penjualan tinggi dalam {days} hari terakhir.",
     "slow_moving_title": "Stok Bergerak Lambat",
-    "slow_moving_desc": "Produk dengan volume penjualan rendah. Pertimbangkan diskon atau promosi.",
+    "slow_moving_desc": "Produk dengan volume penjualan rendah dalam {days} hari terakhir. Pertimbangkan diskon atau promosi.",
     "no_products": "Tidak ada produk dalam kategori ini.",
     "table_product": "Produk",
-    "table_units_sold": "Unit Terjual"
+    "table_units_sold": "Unit Terjual ({days} hari terakhir)"
   },
   "ProductsPage": {
     "title": "Produk",
