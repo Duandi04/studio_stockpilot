@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -22,13 +23,16 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { Product, BatchSummary, StockMovement } from '@/lib/types';
-import { useAuth, useFirestore } from '@/firebase';
+import { useAuth, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import {
   collection,
   doc,
   writeBatch,
   serverTimestamp,
+  query,
+  where,
+  getDocs,
 } from 'firebase/firestore';
 import {
   Loader2,
@@ -87,6 +91,12 @@ export function StockClient({
     resolver: zodResolver(outgoingSchema),
     defaultValues: { batchId: '', quantity: 0 },
   });
+  
+  const allMovementsQuery = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'stock_movements') : null),
+    [firestore]
+  );
+  const { data: allStockMovements } = useCollection<StockMovement>(allMovementsQuery);
 
   const watchedOutgoingBatchId = useWatch({
     control: outgoingForm.control,
@@ -144,6 +154,32 @@ export function StockClient({
       });
     }
   };
+  
+  const checkLowStock = async (productId: string) => {
+    if (!firestore || !allStockMovements) return;
+
+    const product = products.find(p => p.id === productId);
+    if (!product) return;
+
+    let currentStock = 0;
+    allStockMovements.forEach(m => {
+        if (m.productId === productId) {
+            if (m.type === 'incoming') {
+                currentStock += m.quantity;
+            } else {
+                currentStock -= m.quantity;
+            }
+        }
+    });
+
+    if (currentStock < product.safetyStock) {
+        toast({
+            variant: "destructive",
+            title: `Low Stock Alert for ${product.name}`,
+            description: `Current stock (${currentStock}) is below the safety level (${product.safetyStock}).`,
+        });
+    }
+  };
 
   const onOutgoingSubmit = async (data: z.infer<typeof outgoingSchema>) => {
     const user = auth.currentUser;
@@ -188,6 +224,10 @@ export function StockClient({
         description: t('toast_outgoing_success_desc'),
       });
       outgoingForm.reset({ batchId: '', quantity: 0 });
+
+      // Check for low stock after the transaction
+      await checkLowStock(batchToUpdate.productId);
+
     } catch (error: any) {
       console.error(error);
       toast({

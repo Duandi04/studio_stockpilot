@@ -19,7 +19,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Boxes, Users, AlertTriangle } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
-import { format } from 'date-fns';
+import { format, differenceInDays, addDays } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { StockMovementsChart } from './stock-movements-chart';
 import {
@@ -30,9 +30,10 @@ import {
 import { collection, limit, orderBy, query } from 'firebase/firestore';
 import type { Product, StockMovement, User } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useMemo, useContext } from 'react';
+import { useMemo, useContext, useEffect } from 'react';
 import { UserContext } from '@/context/user-context';
 import {useTranslations} from 'next-intl';
+import { useToast } from '@/hooks/use-toast';
 
 
 interface DashboardCardProps {
@@ -79,6 +80,7 @@ export default function DashboardPage() {
   const t = useTranslations('Dashboard');
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
+  const { toast } = useToast();
   
   const canViewUsers = currentUser?.role === 'Admin' || currentUser?.role === 'Owner';
   const canViewMovements = currentUser?.role === 'Admin' || currentUser?.role === 'Owner' || currentUser?.role === 'Stock Manager';
@@ -96,6 +98,15 @@ export default function DashboardPage() {
   );
   const { data: allUsers, isLoading: areAllUsersLoading } = useCollection<User>(allUsersQuery);
 
+  const allMovementsQuery = useMemoFirebase(
+    () =>
+      firestore && canViewMovements
+        ? query(collection(firestore, "stock_movements"))
+        : null,
+    [firestore, canViewMovements]
+  );
+  const { data: allStockMovements, isLoading: allMovementsLoading } = useCollection<StockMovement>(allMovementsQuery);
+
   const stockMovementsQuery = useMemoFirebase(
     () =>
       firestore && canViewMovements
@@ -108,11 +119,11 @@ export default function DashboardPage() {
     [firestore, canViewMovements]
   );
   const { data: stockMovements, isLoading: movementsLoading } = useCollection<StockMovement>(stockMovementsQuery);
-
+  
   const productStockLevels = useMemo(() => {
-    if (!stockMovements) return new Map<string, number>();
+    if (!allStockMovements) return new Map<string, number>();
     const levels = new Map<string, number>();
-    stockMovements.forEach(m => {
+    allStockMovements.forEach(m => {
         const currentStock = levels.get(m.productId) || 0;
         if (m.type === 'incoming') {
             levels.set(m.productId, currentStock + m.quantity);
@@ -121,13 +132,49 @@ export default function DashboardPage() {
         }
     });
     return levels;
-  }, [stockMovements]);
+  }, [allStockMovements]);
   
 
   const lowStockProducts =
     products?.filter((p) => (productStockLevels.get(p.id) || 0) < p.safetyStock).length ?? 0;
 
-  const isLoading = productsLoading || movementsLoading || (canViewUsers && areAllUsersLoading);
+  useEffect(() => {
+    if (allStockMovements && products && canViewMovements) {
+      const thirtyDaysFromNow = addDays(new Date(), 30);
+      const expiringBatches = new Set<string>();
+
+      const batchQuantities = allStockMovements.reduce((acc, m) => {
+        if (!acc[m.batchId]) {
+          acc[m.batchId] = { remaining: 0, expiry: m.expiryDate, productId: m.productId };
+        }
+        if (m.type === 'incoming') {
+          acc[m.batchId].remaining += m.quantity;
+        } else {
+          acc[m.batchId].remaining -= m.quantity;
+        }
+        return acc;
+      }, {} as Record<string, { remaining: number; expiry?: Date, productId: string }>);
+
+      Object.values(batchQuantities).forEach(batch => {
+        const expiryDate = (batch.expiry as any)?.toDate();
+        if (expiryDate && expiryDate <= thirtyDaysFromNow && batch.remaining > 0) {
+            const productName = products.find(p => p.id === batch.productId)?.name || "Unknown Product";
+            expiringBatches.add(productName);
+        }
+      });
+      
+      if (expiringBatches.size > 0) {
+        toast({
+          variant: "destructive",
+          title: "Expiry Alert",
+          description: `The following products have batches expiring soon: ${Array.from(expiringBatches).join(", ")}.`,
+        });
+      }
+    }
+  }, [allStockMovements, products, canViewMovements, toast]);
+
+
+  const isLoading = productsLoading || movementsLoading || (canViewUsers && areAllUsersLoading) || allMovementsLoading;
   const isUserCardLoading = canViewUsers ? areAllUsersLoading : false;
   const recentTransactions = stockMovements?.slice(0, 5) || [];
 
@@ -152,7 +199,7 @@ export default function DashboardPage() {
           description={t('low_stock_alerts_desc')}
           icon={AlertTriangle}
           iconClass="text-destructive"
-          isLoading={productsLoading || movementsLoading}
+          isLoading={productsLoading || allMovementsLoading}
         />
         {canViewUsers && (
             <DashboardCard
