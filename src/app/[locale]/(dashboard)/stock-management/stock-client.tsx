@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -49,8 +49,6 @@ import { StockMovementsDataTable } from './stock-movements-data-table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import QrScanner from 'react-qr-scanner';
 import { useTranslations } from 'next-intl';
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-
 
 interface StockClientProps {
   products: Product[];
@@ -207,12 +205,10 @@ export function StockClient({
   };
 
   const handleSafeScan = (result: { text: string } | null) => {
-    // This is a defensive wrapper. The onScan prop can be called with null.
-    // We only proceed if we have a valid result with a text property.
-    if (result && result.text) {
-      handleScanSuccess(result.text);
+    if (!result) {
+      return;
     }
-    // If result is null or doesn't have text, we do nothing.
+    handleScanSuccess(result.text);
   };
 
   const handleScanSuccess = (scannedText: string) => {
@@ -268,15 +264,20 @@ export function StockClient({
     const file = event.target.files?.[0];
     if (!file) return;
 
-    // The react-qr-scanner does not export a method for scanning images directly.
-    // We will need to use a different library or a custom implementation for this.
-    // For now, we will notify the user.
-    toast({
-      title: "Image Scan Not Implemented",
-      description: "Scanning from an image file is not yet supported with this scanner.",
-    });
-
+    try {
+        const QrScanner = (await import('qr-scanner')).default;
+        const result = await QrScanner.scanImage(file, { returnDetailedScanResult: true });
+        handleScanSuccess(result.data);
+    } catch (error) {
+        console.error("Failed to scan image:", error);
+        toast({
+            variant: "destructive",
+            title: t('toast_upload_scan_error_title'),
+            description: t('toast_upload_scan_error_desc'),
+        });
+    }
   };
+
 
   const handleUploadClick = () => {
     fileInputRef.current?.click();
