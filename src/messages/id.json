@@ -221,9 +221,8 @@
       "batch_item_qty": "Jml: {quantity}",
       "save_outgoing_button": "Simpan Stok Keluar",
       "scan_dialog_title": "Pindai Kode QR Batch",
-      "scan_dialog_desc": "Posisikan kode QR di dalam bingkai atau unggah gambar.",
+      "scan_dialog_desc": "Posisikan kode QR di dalam bingkai.",
       "cancel_button": "Batal",
-      "upload_button": "Unggah Gambar QR",
       "starting_camera": "Menyalakan kamera...",
       "toast_missing_info_title": "Informasi Hilang",
       "toast_missing_info_desc": "Pengguna atau database tidak tersedia. Silakan coba lagi.",
@@ -244,9 +243,7 @@
       "toast_camera_start_error_title": "Eror Kamera",
       "toast_camera_start_error_desc": "Tidak dapat memulai kamera. Mungkin sedang digunakan oleh aplikasi lain.",
       "toast_scan_error_title": "Eror Pindai",
-      "toast_scan_error_desc": "Tidak dapat memindai kode QR. Silakan coba lagi.",
-      "toast_upload_scan_error_title": "Gagal Memindai Unggahan",
-      "toast_upload_scan_error_desc": "Tidak dapat menemukan kode QR di gambar yang diunggah."
+      "toast_scan_error_desc": "Tidak dapat memindai kode QR. Silakan coba lagi."
     },
     "details_dialog": {
       "title": "Detail Transaksi",
@@ -288,6 +285,7 @@
       "action_view": "Lihat Detail",
       "action_edit": "Edit Transaksi",
       "action_delete": "Hapus Transaksi",
+      "tooltip_locked": "Transaksi ini dikunci karena memiliki pergerakan keluar terkait.",
       "no_results": "Tidak ada hasil.",
       "prev_button": "Sebelumnya",
       "next_button": "Berikutnya",

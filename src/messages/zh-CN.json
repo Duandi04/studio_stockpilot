@@ -221,9 +221,8 @@
       "batch_item_qty": "数量：{quantity}",
       "save_outgoing_button": "保存出库库存",
       "scan_dialog_title": "扫描批次QR码",
-      "scan_dialog_desc": "将QR码放置在框架内或上传图像。",
+      "scan_dialog_desc": "将QR码放置在框架内。",
       "cancel_button": "取消",
-      "upload_button": "上传QR图片",
       "starting_camera": "正在启动相机...",
       "toast_missing_info_title": "信息缺失",
       "toast_missing_info_desc": "用户或数据库不可用。请重试。",
@@ -244,9 +243,7 @@
       "toast_camera_start_error_title": "相机错误",
       "toast_camera_start_error_desc": "无法启动相机。它可能正在被另一个应用程序使用。",
       "toast_scan_error_title": "扫描错误",
-      "toast_scan_error_desc": "无法扫描QR码。请重试。",
-      "toast_upload_scan_error_title": "上传扫描失败",
-      "toast_upload_scan_error_desc": "在上传的图像中找不到QR码。"
+      "toast_scan_error_desc": "无法扫描QR码。请重试。"
     },
     "details_dialog": {
       "title": "交易详情",
@@ -288,6 +285,7 @@
       "action_view": "查看详情",
       "action_edit": "编辑交易",
       "action_delete": "删除交易",
+      "tooltip_locked": "此交易已锁定，因为它具有相关的出库变动。",
       "no_results": "无结果。",
       "prev_button": "上一页",
       "next_button": "下一页",

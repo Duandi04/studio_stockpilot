@@ -221,9 +221,8 @@
       "batch_item_qty": "Qty: {quantity}",
       "save_outgoing_button": "Save Outgoing Stock",
       "scan_dialog_title": "Scan Batch QR Code",
-      "scan_dialog_desc": "Position the QR code within the frame or upload an image.",
+      "scan_dialog_desc": "Position the QR code within the frame.",
       "cancel_button": "Cancel",
-      "upload_button": "Upload QR Image",
       "starting_camera": "Starting camera...",
       "toast_missing_info_title": "Missing Information",
       "toast_missing_info_desc": "User or database not available. Please try again.",
@@ -244,9 +243,7 @@
       "toast_camera_start_error_title": "Camera Error",
       "toast_camera_start_error_desc": "Could not start the camera. It might be in use by another application.",
       "toast_scan_error_title": "Scan Error",
-      "toast_scan_error_desc": "Could not scan the QR code. Please try again.",
-      "toast_upload_scan_error_title": "Upload Scan Failed",
-      "toast_upload_scan_error_desc": "Could not find a QR code in the uploaded image."
+      "toast_scan_error_desc": "Could not scan the QR code. Please try again."
     },
     "details_dialog": {
       "title": "Transaction Details",
@@ -288,6 +285,7 @@
       "action_view": "View Details",
       "action_edit": "Edit Transaction",
       "action_delete": "Delete Transaction",
+      "tooltip_locked": "This transaction is locked because it has related outgoing movements.",
       "no_results": "No results.",
       "prev_button": "Previous",
       "next_button": "Next",

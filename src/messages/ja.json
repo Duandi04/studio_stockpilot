@@ -221,9 +221,8 @@
       "batch_item_qty": "数量：{quantity}",
       "save_outgoing_button": "出庫在庫を保存",
       "scan_dialog_title": "バッチQRコードをスキャン",
-      "scan_dialog_desc": "QRコードをフレーム内に配置するか、画像をアップロードします。",
+      "scan_dialog_desc": "QRコードをフレーム内に配置してください。",
       "cancel_button": "キャンセル",
-      "upload_button": "QR画像をアップロード",
       "starting_camera": "カメラを起動しています...",
       "toast_missing_info_title": "情報が不足しています",
       "toast_missing_info_desc": "ユーザーまたはデータベースが利用できません。もう一度お試しください。",
@@ -244,9 +243,7 @@
       "toast_camera_start_error_title": "カメラエラー",
       "toast_camera_start_error_desc": "カメラを起動できませんでした。他のアプリケーションで使用されている可能性があります。",
       "toast_scan_error_title": "スキャンエラー",
-      "toast_scan_error_desc": "QRコードをスキャンできませんでした。もう一度お試しください。",
-      "toast_upload_scan_error_title": "アップロードスキャンに失敗しました",
-      "toast_upload_scan_error_desc": "アップロードされた画像でQRコードが見つかりませんでした。"
+      "toast_scan_error_desc": "QRコードをスキャンできませんでした。もう一度お試しください。"
     },
     "details_dialog": {
       "title": "取引詳細",
@@ -288,6 +285,7 @@
       "action_view": "詳細を表示",
       "action_edit": "取引を編集",
       "action_delete": "取引を削除",
+      "tooltip_locked": "この取引は関連する出庫移動があるためロックされています。",
       "no_results": "結果がありません。",
       "prev_button": "前へ",
       "next_button": "次へ",

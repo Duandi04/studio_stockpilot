@@ -46,6 +46,12 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
   ChevronDown,
   Download,
   Eye as EyeIcon,
@@ -243,12 +249,23 @@ export function StockMovementsDataTable({
   const [movementToDelete, setMovementToDelete] = React.useState<MovementData | null>(null);
 
   const data = React.useMemo(() => {
-    return movements.map((m) => ({
-      ...m,
-      productName: products.find((p) => p.id === m.productId)?.name || 'Unknown',
-      sku: products.find((p) => p.id === m.productId)?.sku || 'N/A',
-      unit: products.find((p) => p.id === m.productId)?.unit || '',
-    }));
+    const batchUsage = new Set<string>();
+    movements.forEach(m => {
+        if (m.type === 'outgoing') {
+            batchUsage.add(m.batchId);
+        }
+    });
+
+    return movements.map((m) => {
+      const isLocked = m.type === 'incoming' && batchUsage.has(m.batchId);
+      return {
+        ...m,
+        productName: products.find((p) => p.id === m.productId)?.name || 'Unknown',
+        sku: products.find((p) => p.id === m.productId)?.sku || 'N/A',
+        unit: products.find((p) => p.id === m.productId)?.unit || '',
+        isLocked,
+      };
+    });
   }, [movements, products]);
 
   type MovementData = (typeof data)[0];
@@ -397,43 +414,71 @@ export function StockMovementsDataTable({
         id: 'actions',
         cell: ({ row }) => {
           const movement = row.original;
+          const isActionDisabled = movement.isLocked || movement.type === 'outgoing';
+          
           return (
             <div className="text-right">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button aria-haspopup="true" size="icon" variant="ghost">
-                    <MoreHorizontal className="h-4 w-4" />
-                    <span className="sr-only">{t('toggle_menu')}</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>{t('actions_label')}</DropdownMenuLabel>
-                  <StockMovementDetailsDialog movement={movement} products={products}>
-                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                      <EyeIcon className="mr-2 h-4 w-4" />
-                      {t('action_view')}
-                    </DropdownMenuItem>
-                  </StockMovementDetailsDialog>
-                  {isCurrentUserAdmin && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <StockMovementForm mode="edit" movement={movement}>
+                <TooltipProvider>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button aria-haspopup="true" size="icon" variant="ghost">
+                        <MoreHorizontal className="h-4 w-4" />
+                        <span className="sr-only">{t('toggle_menu')}</span>
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuLabel>{t('actions_label')}</DropdownMenuLabel>
+                      <StockMovementDetailsDialog movement={movement} products={products}>
                         <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                          <Pencil className="mr-2 h-4 w-4" />
-                          {t('action_edit')}
+                          <EyeIcon className="mr-2 h-4 w-4" />
+                          {t('action_view')}
                         </DropdownMenuItem>
-                      </StockMovementForm>
-                      <DropdownMenuItem
-                        className="text-destructive"
-                        onClick={() => setMovementToDelete(movement)}
-                      >
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        {t('action_delete')}
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                      </StockMovementDetailsDialog>
+                      {isCurrentUserAdmin && (
+                        <>
+                          <DropdownMenuSeparator />
+                           <Tooltip>
+                            <TooltipTrigger asChild>
+                                <div>
+                                <StockMovementForm mode="edit" movement={movement}>
+                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()} disabled={isActionDisabled} className="w-full">
+                                        <Pencil className="mr-2 h-4 w-4" />
+                                        {t('action_edit')}
+                                    </DropdownMenuItem>
+                                </StockMovementForm>
+                                </div>
+                            </TooltipTrigger>
+                            {isActionDisabled && (
+                                <TooltipContent>
+                                    <p>{t('tooltip_locked')}</p>
+                                </TooltipContent>
+                            )}
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                                <div>
+                                <DropdownMenuItem
+                                    className="text-destructive"
+                                    onClick={() => setMovementToDelete(movement)}
+                                    disabled={isActionDisabled}
+                                >
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    {t('action_delete')}
+                                </DropdownMenuItem>
+                                </div>
+                            </TooltipTrigger>
+                             {isActionDisabled && (
+                                <TooltipContent>
+                                    <p>{t('tooltip_locked')}</p>
+                                </TooltipContent>
+                            )}
+                          </Tooltip>
+                        </>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+              </TooltipProvider>
             </div>
           );
         },
@@ -643,4 +688,3 @@ export function StockMovementsDataTable({
     </Card>
   );
 }
-
