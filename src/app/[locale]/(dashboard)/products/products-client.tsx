@@ -54,6 +54,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import type { Product, StockMovement } from '@/lib/types';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
@@ -76,7 +82,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useTranslations } from 'next-intl';
 
-type ProductWithStock = Product & { stockLevel: number };
+type ProductWithStock = Product & { stockLevel: number; hasMovements: boolean };
 
 interface ProductsClientProps {
   products: Product[];
@@ -144,7 +150,7 @@ export function ProductsClient({ products }: ProductsClientProps) {
   const firestore = useFirestore();
   const { toast } = useToast();
   const { currentUser } = useContext(UserContext);
-  const isCurrentUserAdmin = currentUser?.role === 'Admin';
+  const isCurrentUserAdmin = currentUser?.role === 'Admin' || currentUser?.role === 'Owner';
 
   const stockMovementsQuery = useMemoFirebase(
     () => (firestore ? collection(firestore, 'stock_movements') : null),
@@ -153,23 +159,32 @@ export function ProductsClient({ products }: ProductsClientProps) {
   const { data: stockMovements } = useCollection<StockMovement>(stockMovementsQuery);
 
   const productsWithStock = useMemo<ProductWithStock[]>(() => {
-    if (!products || !stockMovements) {
-        return products.map(p => ({ ...p, stockLevel: 0 }));
+    if (!products) {
+        return [];
+    }
+    if (!stockMovements) {
+        return products.map(p => ({ ...p, stockLevel: 0, hasMovements: false }));
     }
 
     const stockLevels = new Map<string, number>();
+    const movementCounts = new Map<string, number>();
+
     stockMovements.forEach(m => {
         const currentStock = stockLevels.get(m.productId) || 0;
+        const currentCount = movementCounts.get(m.productId) || 0;
+
         if (m.type === 'incoming') {
             stockLevels.set(m.productId, currentStock + m.quantity);
         } else {
             stockLevels.set(m.productId, currentStock - m.quantity);
         }
+        movementCounts.set(m.productId, currentCount + 1);
     });
 
     return products.map(p => ({
         ...p,
         stockLevel: stockLevels.get(p.id) || 0,
+        hasMovements: (movementCounts.get(p.id) || 0) > 0,
     }));
   }, [products, stockMovements]);
   
@@ -228,43 +243,77 @@ export function ProductsClient({ products }: ProductsClientProps) {
       id: 'actions',
       cell: ({ row }) => {
         const product = row.original;
+        
+        const deleteMenuItem = (
+             <DropdownMenuItem
+                className="text-destructive"
+                disabled={product.hasMovements}
+                onClick={() => {
+                    if (!product.hasMovements) {
+                        setProductToDelete(product);
+                    }
+                }}
+            >
+                <Trash2 className="mr-2 h-4 w-4" />
+                {t('action_delete')}
+            </DropdownMenuItem>
+        );
+
         return (
           <div className="text-right">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button aria-haspopup="true" size="icon" variant="ghost">
-                  <MoreHorizontal className="h-4 w-4" />
-                  <span className="sr-only">{t('toggle_menu')}</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>{t('actions_label')}</DropdownMenuLabel>
-                <ProductDetailsDialog product={product}>
-                  <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                    <EyeIcon className="mr-2 h-4 w-4" />
-                    {t('action_view')}
-                  </DropdownMenuItem>
-                </ProductDetailsDialog>
-                {isCurrentUserAdmin && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <ProductForm mode="edit" product={product}>
-                      <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                        <Pencil className="mr-2 h-4 w-4" />
-                        {t('action_edit')}
-                      </DropdownMenuItem>
-                    </ProductForm>
-                    <DropdownMenuItem
-                      className="text-destructive"
-                      onClick={() => setProductToDelete(product)}
-                    >
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      {t('action_delete')}
+             <TooltipProvider>
+                <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button aria-haspopup="true" size="icon" variant="ghost">
+                    <MoreHorizontal className="h-4 w-4" />
+                    <span className="sr-only">{t('toggle_menu')}</span>
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>{t('actions_label')}</DropdownMenuLabel>
+                    <ProductDetailsDialog product={product}>
+                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                        <EyeIcon className="mr-2 h-4 w-4" />
+                        {t('action_view')}
                     </DropdownMenuItem>
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                    </ProductDetailsDialog>
+                    {isCurrentUserAdmin && (
+                    <>
+                        <DropdownMenuSeparator />
+                        <ProductForm mode="edit" product={product}>
+                        <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                            <Pencil className="mr-2 h-4 w-4" />
+                            {t('action_edit')}
+                        </DropdownMenuItem>
+                        </ProductForm>
+                        
+                        {product.hasMovements ? (
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    {/* The disabled item is wrapped for the tooltip to work */}
+                                    <div className="relative flex cursor-not-allowed items-center rounded-sm px-2 py-1.5 text-sm text-destructive opacity-50 outline-none">
+                                        <Trash2 className="mr-2 h-4 w-4" />
+                                        {t('action_delete')}
+                                    </div>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    <p>Cannot delete product with stock movements.</p>
+                                </TooltipContent>
+                            </Tooltip>
+                        ) : (
+                            <DropdownMenuItem
+                                className="text-destructive"
+                                onClick={() => setProductToDelete(product)}
+                                >
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                {t('action_delete')}
+                            </DropdownMenuItem>
+                        )}
+                    </>
+                    )}
+                </DropdownMenuContent>
+                </DropdownMenu>
+            </TooltipProvider>
           </div>
         );
       },
@@ -445,3 +494,4 @@ export function ProductsClient({ products }: ProductsClientProps) {
     </>
   );
 }
+
