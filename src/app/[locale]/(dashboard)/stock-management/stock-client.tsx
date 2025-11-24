@@ -79,8 +79,7 @@ export function StockClient({
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isScanning, setIsScanning] = useState(false);
-  const [hasCameraPermission, setHasCameraPermission] = useState(true);
-  const videoRef = React.useRef<HTMLVideoElement>(null);
+  const [isCameraReady, setIsCameraReady] = useState(false);
 
 
   const incomingForm = useForm<z.infer<typeof incomingSchema>>({
@@ -206,9 +205,9 @@ export function StockClient({
   };
 
   const handleScanSuccess = (result: { text: string } | null | undefined) => {
-    // Add a more robust check to ensure result and result.text are valid
-    if (result && typeof result === 'object' && result.text) {
-      const scannedBatchId = result.text;
+    // Robust check to ensure result is a valid object with a text property.
+    if (result && typeof result === 'object' && typeof result.text === 'string' && result.text.trim() !== '') {
+      const scannedBatchId = result.text.trim();
       const isValidBatch = batches.some(b => b.id === scannedBatchId && b.remainingQuantity > 0);
 
       if (isValidBatch) {
@@ -226,11 +225,12 @@ export function StockClient({
         });
       }
     }
+    // If result is null, undefined, or not in the expected format, do nothing.
   };
+
 
   const handleScanError = (error: any) => {
     console.error('QR Scan Error:', error);
-    // Gracefully handle cases where the scanner fails without a specific error name
     let title = t('toast_scan_error_title');
     let description = t('toast_scan_error_desc');
 
@@ -238,11 +238,12 @@ export function StockClient({
         if (error.name === 'NotAllowedError') {
             title = t('toast_camera_denied_title');
             description = t('toast_camera_denied_desc');
-            setHasCameraPermission(false);
         } else if (error.name === 'NotFoundError') {
             title = 'Camera Not Found';
             description = 'No camera was found on your device.';
-            setHasCameraPermission(false);
+        } else if (error.message && error.message.toLowerCase().includes('could not start video source')) {
+            title = 'Could not start camera';
+            description = 'Failed to start video source. Please ensure another app is not using the camera and try again.';
         }
     }
 
@@ -253,24 +254,30 @@ export function StockClient({
     });
     setIsScanning(false);
   };
-
-  useEffect(() => {
-    if (isScanning) {
-        setHasCameraPermission(true); // Reset permission assumption when opening dialog
-        const getCameraPermission = async () => {
-            try {
-                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-                if (videoRef.current) {
-                    videoRef.current.srcObject = stream;
-                }
-                setHasCameraPermission(true);
-            } catch (err) {
-                handleScanError(err);
-            }
-        };
-        getCameraPermission();
-    }
+  
+   useEffect(() => {
+    let stream: MediaStream | null = null;
+    const openCamera = async () => {
+      if (isScanning) {
+        setIsCameraReady(false);
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          setIsCameraReady(true);
+        } catch (err) {
+          handleScanError(err);
+        }
+      }
+    };
+    
+    openCamera();
+    
+    return () => {
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+    };
   }, [isScanning]);
+
 
   
   return (
@@ -511,13 +518,19 @@ export function StockClient({
                     {t('scan_dialog_desc')}
                 </DialogDescription>
             </DialogHeader>
-            <div className="p-4 rounded-lg overflow-hidden relative aspect-square">
-                 {hasCameraPermission && isScanning && (
+            <div className="p-4 rounded-lg overflow-hidden relative aspect-square bg-muted flex items-center justify-center">
+                 {!isCameraReady && (
+                    <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                        <Loader2 className="h-8 w-8 animate-spin" />
+                        <p>Starting camera...</p>
+                    </div>
+                 )}
+                 {isCameraReady && (
                     <QrScanner
                         delay={300}
                         onError={handleScanError}
                         onScan={handleScanSuccess}
-                        style={{ width: '100%' }}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                         constraints={{
                             video: { facingMode: 'environment' }
                         }}
