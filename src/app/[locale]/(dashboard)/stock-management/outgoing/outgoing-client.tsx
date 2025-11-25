@@ -297,7 +297,9 @@ export function OutgoingClient({
                     {t('scan_dialog_desc')}
                 </DialogDescription>
             </DialogHeader>
-            <QrScannerComponent onScanSuccess={handleScanSuccess} onScanError={handleScanError} />
+            {isScanning && (
+              <QrScannerComponent onScanSuccess={handleScanSuccess} onScanError={handleScanError} />
+            )}
              <Button variant="outline" onClick={() => setIsScanning(false)}>
                 <X className="mr-2 h-4 w-4" />
                 {t('cancel_button')}
