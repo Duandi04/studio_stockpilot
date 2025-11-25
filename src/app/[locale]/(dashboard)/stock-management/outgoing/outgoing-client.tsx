@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -39,7 +39,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input';
 import { StockMovementsDataTable } from '../stock-movements-data-table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { QrScannerComponent } from '@/components/dashboard/qr-scanner';
+import { QrScannerComponent, type QrScannerHandle } from '@/components/dashboard/qr-scanner';
 import { useTranslations } from 'next-intl';
 
 interface OutgoingClientProps {
@@ -62,6 +62,8 @@ export function OutgoingClient({
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isScanning, setIsScanning] = useState(false);
+  const qrScannerRef = useRef<QrScannerHandle>(null);
+
 
   const outgoingForm = useForm<z.infer<typeof outgoingSchema>>({
     resolver: zodResolver(outgoingSchema),
@@ -161,6 +163,13 @@ export function OutgoingClient({
     }
   };
 
+  const closeScanner = () => {
+    if (qrScannerRef.current) {
+        qrScannerRef.current.stopCamera();
+    }
+    setIsScanning(false);
+  }
+
   const handleScanSuccess = (scannedText: string) => {
     if (!scannedText || typeof scannedText !== 'string' || !scannedText.trim()) {
         return; // Silently ignore empty or invalid scans
@@ -171,7 +180,7 @@ export function OutgoingClient({
 
     if (isValidBatch) {
       outgoingForm.setValue('batchId', scannedBatchId);
-      setIsScanning(false);
+      closeScanner();
       toast({
         title: t('toast_scan_success_title'),
         description: t('toast_scan_success_desc', { batchId: scannedBatchId.substring(0, 8) }),
@@ -208,7 +217,7 @@ export function OutgoingClient({
       title: title,
       description: description,
     });
-    setIsScanning(false);
+    closeScanner();
   };
   
   const outgoingMovements = useMemo(() => allMovements.filter(m => m.type === 'outgoing'), [allMovements]);
@@ -289,7 +298,7 @@ export function OutgoingClient({
             </Form>
         </Card>
 
-      <Dialog open={isScanning} onOpenChange={setIsScanning}>
+      <Dialog open={isScanning} onOpenChange={(open) => !open && closeScanner()}>
         <DialogContent className="max-w-md">
             <DialogHeader>
                 <DialogTitle>{t('scan_dialog_title')}</DialogTitle>
@@ -298,9 +307,9 @@ export function OutgoingClient({
                 </DialogDescription>
             </DialogHeader>
             {isScanning && (
-              <QrScannerComponent onScanSuccess={handleScanSuccess} onScanError={handleScanError} />
+              <QrScannerComponent ref={qrScannerRef} onScanSuccess={handleScanSuccess} onScanError={handleScanError} />
             )}
-             <Button variant="outline" onClick={() => setIsScanning(false)}>
+             <Button variant="outline" onClick={closeScanner}>
                 <X className="mr-2 h-4 w-4" />
                 {t('cancel_button')}
             </Button>

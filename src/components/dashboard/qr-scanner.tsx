@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useImperativeHandle, forwardRef } from 'react';
 import jsQR from 'jsqr';
 import { useTranslations } from 'next-intl';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -13,7 +13,12 @@ interface QrScannerComponentProps {
   onScanError: (error: Error) => void;
 }
 
-export const QrScannerComponent = ({ onScanSuccess, onScanError }: QrScannerComponentProps) => {
+export interface QrScannerHandle {
+    stopCamera: () => void;
+}
+
+export const QrScannerComponent = forwardRef<QrScannerHandle, QrScannerComponentProps>(
+    ({ onScanSuccess, onScanError }, ref) => {
     const t = useTranslations("StockManagementPage.client");
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -24,17 +29,22 @@ export const QrScannerComponent = ({ onScanSuccess, onScanError }: QrScannerComp
     const [isLoading, setIsLoading] = useState(true);
 
     const stopCamera = useCallback(() => {
+        if (animationFrameId.current) {
+            cancelAnimationFrame(animationFrameId.current);
+        }
         if (streamRef.current) {
             streamRef.current.getTracks().forEach(track => track.stop());
             streamRef.current = null;
-        }
-        if (animationFrameId.current) {
-            cancelAnimationFrame(animationFrameId.current);
         }
         if(videoRef.current) {
             videoRef.current.srcObject = null;
         }
     }, []);
+
+    useImperativeHandle(ref, () => ({
+        stopCamera,
+    }));
+
 
     const tick = useCallback(() => {
         if (videoRef.current && videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA) {
@@ -63,9 +73,14 @@ export const QrScannerComponent = ({ onScanSuccess, onScanError }: QrScannerComp
     }, [onScanSuccess]);
 
     useEffect(() => {
+        let isCancelled = false;
         const enableCamera = async () => {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+            if (isCancelled) {
+                 stream.getTracks().forEach(track => track.stop());
+                 return;
+            }
             streamRef.current = stream;
             if (videoRef.current) {
                 videoRef.current.srcObject = stream;
@@ -75,7 +90,9 @@ export const QrScannerComponent = ({ onScanSuccess, onScanError }: QrScannerComp
             setHasPermission(false);
             onScanError(err as Error);
         } finally {
-            setIsLoading(false);
+            if (!isCancelled) {
+              setIsLoading(false);
+            }
         }
         };
 
@@ -84,13 +101,16 @@ export const QrScannerComponent = ({ onScanSuccess, onScanError }: QrScannerComp
         const videoElement = videoRef.current;
         
         const handleCanPlay = () => {
-            animationFrameId.current = requestAnimationFrame(tick);
+            if (!isCancelled) {
+              animationFrameId.current = requestAnimationFrame(tick);
+            }
         }
 
         videoElement?.addEventListener('canplay', handleCanPlay);
 
         // Standard React cleanup function
         return () => {
+            isCancelled = true;
             videoElement?.removeEventListener('canplay', handleCanPlay);
             stopCamera();
         };
@@ -105,7 +125,7 @@ export const QrScannerComponent = ({ onScanSuccess, onScanError }: QrScannerComp
                 </div>
             )}
             
-            {hasPermission === false && (
+            {hasPermission === false && !isLoading && (
                 <Alert variant="destructive">
                 <CameraOff className="h-4 w-4" />
                 <AlertTitle>{t('toast_camera_denied_title')}</AlertTitle>
@@ -126,6 +146,6 @@ export const QrScannerComponent = ({ onScanSuccess, onScanError }: QrScannerComp
             <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
         </div>
     );
-};
+});
 
 QrScannerComponent.displayName = 'QrScannerComponent';
