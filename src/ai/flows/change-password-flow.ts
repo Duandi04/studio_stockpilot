@@ -19,7 +19,8 @@ if (!getApps().length) {
 const auth = getAuth();
 
 const ChangePasswordInputSchema = z.object({
-  currentPassword: z.string().min(6, 'Current password is required.'),
+  email: z.string().email('A valid email is required.'),
+  currentPassword: z.string().min(1, 'Current password is required.'),
   newPassword: z.string().min(6, 'New password must be at least 6 characters.'),
 });
 
@@ -39,17 +40,18 @@ const changePasswordFlow = ai.defineFlow(
     }),
   },
   async (input) => {
-    const user = auth.currentUser;
-
-    if (!user || !user.email) {
-      throw new Error('User not authenticated.');
-    }
-
+    // The user is looked up via re-authentication, not from currentUser.
     try {
-      // Step 1: Re-authenticate the user to verify their current password
-      await signInWithEmailAndPassword(auth, user.email, input.currentPassword);
+      // Step 1: Re-authenticate the user to verify their current password and get a fresh user object
+      const userCredential = await signInWithEmailAndPassword(auth, input.email, input.currentPassword);
+      const user = userCredential.user;
+
+      if (!user) {
+        // This case should theoretically not be reached if signInWithEmailAndPassword succeeds
+        throw new Error('User not found after re-authentication.');
+      }
       
-      // Step 2: If re-authentication is successful, update the password
+      // Step 2: If re-authentication is successful, update the password for the now-verified user
       await updatePassword(user, input.newPassword);
 
       return { success: true, message: 'Password updated successfully.' };
@@ -62,6 +64,7 @@ const changePasswordFlow = ai.defineFlow(
           message = 'The new password is too weak. It must be at least 6 characters long.';
       }
       
+      // The flow itself doesn't fail, it returns a success: false status.
       return { success: false, message: message };
     }
   }
