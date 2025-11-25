@@ -62,6 +62,8 @@ export function OutgoingClient({
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isScanning, setIsScanning] = useState(false);
+  const qrScannerRef = React.useRef<{ cleanup: () => void }>(null);
+
 
   const outgoingForm = useForm<z.infer<typeof outgoingSchema>>({
     resolver: zodResolver(outgoingSchema),
@@ -212,6 +214,13 @@ export function OutgoingClient({
   };
   
   const outgoingMovements = useMemo(() => allMovements.filter(m => m.type === 'outgoing'), [allMovements]);
+
+  const handleCloseScanner = () => {
+    if (qrScannerRef.current) {
+        qrScannerRef.current.cleanup();
+    }
+    setIsScanning(false);
+  }
   
   return (
     <div className="space-y-6">
@@ -289,7 +298,7 @@ export function OutgoingClient({
             </Form>
         </Card>
 
-      <Dialog open={isScanning} onOpenChange={setIsScanning}>
+      <Dialog open={isScanning} onOpenChange={(open) => !open && handleCloseScanner()}>
         <DialogContent className="max-w-md">
             <DialogHeader>
                 <DialogTitle>{t('scan_dialog_title')}</DialogTitle>
@@ -298,9 +307,9 @@ export function OutgoingClient({
                 </DialogDescription>
             </DialogHeader>
             {isScanning && (
-              <QrScannerComponent onScanSuccess={handleScanSuccess} onScanError={handleScanError} />
+              <QrScannerComponent ref={qrScannerRef} onScanSuccess={handleScanSuccess} onScanError={handleScanError} />
             )}
-             <Button variant="outline" onClick={() => setIsScanning(false)}>
+             <Button variant="outline" onClick={handleCloseScanner}>
                 <X className="mr-2 h-4 w-4" />
                 {t('cancel_button')}
             </Button>

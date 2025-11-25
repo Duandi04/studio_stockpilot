@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useImperativeHandle, forwardRef } from 'react';
 import jsQR from 'jsqr';
 import { useTranslations } from 'next-intl';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -13,104 +13,128 @@ interface QrScannerComponentProps {
   onScanError: (error: Error) => void;
 }
 
-export function QrScannerComponent({ onScanSuccess, onScanError }: QrScannerComponentProps) {
-  const t = useTranslations("StockManagementPage.client");
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [hasPermission, setHasPermission] = useState<boolean | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+export const QrScannerComponent = forwardRef<{ cleanup: () => void }, QrScannerComponentProps>(
+  ({ onScanSuccess, onScanError }, ref) => {
+    const t = useTranslations("StockManagementPage.client");
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    const animationFrameId = useRef<number>();
+    const streamRef = useRef<MediaStream | null>(null);
 
-  const tick = useCallback(() => {
-    if (videoRef.current && videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA) {
-      if (canvasRef.current) {
-        const video = videoRef.current;
-        const canvas = canvasRef.current;
-        const ctx = canvas.getContext('2d');
-        
-        if(ctx) {
-            canvas.height = video.videoHeight;
-            canvas.width = video.videoWidth;
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            const code = jsQR(imageData.data, imageData.width, imageData.height, {
-                inversionAttempts: 'dontInvert',
-            });
+    const [hasPermission, setHasPermission] = useState<boolean | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
 
-            if (code) {
-                onScanSuccess(code.data);
-                return; // Stop scanning once a code is found
+    const stopCamera = useCallback(() => {
+        if (streamRef.current) {
+            streamRef.current.getTracks().forEach(track => track.stop());
+            streamRef.current = null;
+        }
+        if (animationFrameId.current) {
+            cancelAnimationFrame(animationFrameId.current);
+        }
+        if(videoRef.current) {
+            videoRef.current.srcObject = null;
+        }
+    }, []);
+
+    useImperativeHandle(ref, () => ({
+        cleanup: stopCamera
+    }));
+
+
+    const tick = useCallback(() => {
+        if (videoRef.current && videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA) {
+        if (canvasRef.current) {
+            const video = videoRef.current;
+            const canvas = canvasRef.current;
+            const ctx = canvas.getContext('2d');
+            
+            if(ctx) {
+                canvas.height = video.videoHeight;
+                canvas.width = video.videoWidth;
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                    inversionAttempts: 'dontInvert',
+                });
+
+                if (code) {
+                    stopCamera();
+                    onScanSuccess(code.data);
+                    return; // Stop scanning once a code is found
+                }
             }
         }
-      }
-    }
-    requestAnimationFrame(tick);
-  }, [onScanSuccess]);
-
-  useEffect(() => {
-    const enableCamera = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
         }
-        setHasPermission(true);
-      } catch (err) {
-        setHasPermission(false);
-        onScanError(err as Error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
+        animationFrameId.current = requestAnimationFrame(tick);
+    }, [onScanSuccess, stopCamera]);
 
-    enableCamera();
-    
-    const videoElement = videoRef.current;
-    
-    // Start scanning when camera is ready
-    const handleCanPlay = () => {
-        requestAnimationFrame(tick);
-    }
+    useEffect(() => {
+        const enableCamera = async () => {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+            streamRef.current = stream;
+            if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+            }
+            setHasPermission(true);
+        } catch (err) {
+            setHasPermission(false);
+            onScanError(err as Error);
+        } finally {
+            setIsLoading(false);
+        }
+        };
 
-    videoElement?.addEventListener('canplay', handleCanPlay);
-
-    // Cleanup
-    return () => {
-      videoElement?.removeEventListener('canplay', handleCanPlay);
-      const stream = videoElement?.srcObject as MediaStream | null;
-      if (stream) {
-        stream.getTracks().forEach(track => track.stop());
-      }
-    };
-  }, [onScanError, tick]);
-
-  return (
-    <div className="p-4 rounded-lg overflow-hidden relative aspect-square bg-muted flex items-center justify-center">
-       {isLoading && (
-            <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                <Loader2 className="h-8 w-8 animate-spin" />
-                <p>{t('starting_camera')}</p>
-            </div>
-        )}
+        enableCamera();
         
-        {hasPermission === false && (
-             <Alert variant="destructive">
-              <CameraOff className="h-4 w-4" />
-              <AlertTitle>{t('toast_camera_denied_title')}</AlertTitle>
-              <AlertDescription>
-                {t('toast_camera_denied_desc')}
-              </AlertDescription>
-            </Alert>
-        )}
+        const videoElement = videoRef.current;
+        
+        // Start scanning when camera is ready
+        const handleCanPlay = () => {
+            animationFrameId.current = requestAnimationFrame(tick);
+        }
 
-        <video 
-            ref={videoRef} 
-            autoPlay 
-            playsInline 
-            muted
-            className={cn("w-full h-full object-cover", { 'hidden': isLoading || hasPermission === false })}
-        />
-        <canvas ref={canvasRef} className="hidden" />
-        <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
-    </div>
-  );
-}
+        videoElement?.addEventListener('canplay', handleCanPlay);
+
+        // Cleanup
+        return () => {
+            videoElement?.removeEventListener('canplay', handleCanPlay);
+            stopCamera();
+        };
+    }, [onScanError, tick, stopCamera]);
+
+    return (
+        <div className="p-4 rounded-lg overflow-hidden relative aspect-square bg-muted flex items-center justify-center">
+        {isLoading && (
+                <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                    <p>{t('starting_camera')}</p>
+                </div>
+            )}
+            
+            {hasPermission === false && (
+                <Alert variant="destructive">
+                <CameraOff className="h-4 w-4" />
+                <AlertTitle>{t('toast_camera_denied_title')}</AlertTitle>
+                <AlertDescription>
+                    {t('toast_camera_denied_desc')}
+                </AlertDescription>
+                </Alert>
+            )}
+
+            <video 
+                ref={videoRef} 
+                autoPlay 
+                playsInline 
+                muted
+                className={cn("w-full h-full object-cover", { 'hidden': isLoading || hasPermission === false })}
+            />
+            <canvas ref={canvasRef} className="hidden" />
+            <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
+        </div>
+    );
+  }
+);
+
+QrScannerComponent.displayName = 'QrScannerComponent';
