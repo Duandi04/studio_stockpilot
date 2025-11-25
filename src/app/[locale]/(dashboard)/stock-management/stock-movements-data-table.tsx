@@ -82,6 +82,7 @@ import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { deleteDoc, doc, collection } from 'firebase/firestore';
 import { StockMovementForm } from './stock-movement-form';
+import * as XLSX from 'xlsx';
 
 // StockMovementDetailsDialog component
 function StockMovementDetailsDialog({
@@ -502,22 +503,40 @@ export function StockMovementsDataTable({
   });
 
   const handleExport = () => {
-    const headers = ['ID', 'Product Name', 'SKU', 'Type', 'Quantity', 'Unit', 'User', 'Date', 'Batch ID'];
-    const rows = table.getFilteredRowModel().rows.map(row => {
+    const dataToExport = table.getFilteredRowModel().rows.map(row => {
         const movement = row.original;
-        const date = (movement.date as any)?.toDate?.().toISOString() || new Date().toISOString();
-        return [movement.id, movement.productName, movement.sku, movement.type, movement.quantity, movement.unit, movement.userId, date, movement.batchId]
-            .map(val => `"${String(val ?? '').replace(/"/g, '""')}"`).join(',');
+        const date = (movement.date as any)?.toDate?.() || new Date();
+        const productionDate = (movement.productionDate as any)?.toDate?.() || null;
+        const expiryDate = (movement.expiryDate as any)?.toDate?.() || null;
+        
+        let record: any = {
+            'Product Name': movement.productName,
+            'SKU': movement.sku,
+            'Quantity': movement.quantity,
+            'Unit': movement.unit,
+            'Recorded Date': format(date, 'yyyy-MM-dd HH:mm:ss'),
+            'Batch ID': movement.batchId,
+        };
+
+        if (movementType === 'incoming') {
+            record['Production Date'] = productionDate ? format(productionDate, 'yyyy-MM-dd') : 'N/A';
+            record['Expiry Date'] = expiryDate ? format(expiryDate, 'yyyy-MM-dd') : 'N/A';
+        }
+        
+        return record;
     });
 
-    const csvContent = 'data:text/csv;charset=utf-t,' + [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `stock_movements_${movementType}_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Stock Movements");
+
+    // Auto-size columns
+    const cols = Object.keys(dataToExport[0] || {}).map(key => ({
+        wch: Math.max(...dataToExport.map(item => item[key]?.toString().length || 0), key.length)
+    }));
+    worksheet['!cols'] = cols;
+
+    XLSX.writeFile(workbook, `stock_movements_${movementType}_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
 
@@ -541,7 +560,7 @@ export function StockMovementsDataTable({
               className="max-w-sm"
             />
              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={handleExport}>
+                <Button variant="outline" size="sm" onClick={handleExport} disabled={table.getRowModel().rows.length === 0}>
                     <Download className="mr-2 h-4 w-4" />
                     {t('export_button')}
                 </Button>
