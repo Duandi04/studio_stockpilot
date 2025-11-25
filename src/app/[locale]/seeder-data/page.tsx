@@ -11,7 +11,7 @@ import {
   collection,
   doc,
   writeBatch,
-  serverTimestamp,
+  Timestamp,
   getDocs,
   setDoc,
 } from 'firebase/firestore';
@@ -29,6 +29,13 @@ import { users as mockUsers, initialProducts } from '@/lib/data';
 import { PageHeader } from '@/components/page-header';
 
 type SeedingStatus = 'idle' | 'seeding' | 'success' | 'error';
+
+// Helper function to add days to a date
+function addDays(date: Date, days: number): Date {
+  const result = new Date(date);
+  result.setDate(result.getDate() + days);
+  return result;
+}
 
 export default function SeederPage() {
   const [status, setStatus] = useState<SeedingStatus>('idle');
@@ -93,20 +100,21 @@ export default function SeederPage() {
       }
 
 
-      // --- 2. Seed Products & Stock ---
-      addLog('📦 Seeding products and stock movements...');
+      // --- 2. Seed Products & Rich Stock History ---
+      addLog('📦 Seeding products and historical stock movements...');
       const productsSnapshot = await getDocs(collection(firestore, 'products'));
       if (productsSnapshot.empty) {
         const batch = writeBatch(firestore);
         const stockMovementsRef = collection(firestore, 'stock_movements');
         const productsRef = collection(firestore, 'products');
 
+        const now = new Date();
+        const historyMonths = 6; // Generate data for the last 6 months
+
         for (const productData of initialProducts) {
           const productRef = doc(productsRef);
           const productId = productRef.id;
-          const initialStock = Math.floor(Math.random() * 100) + 50;
-          const outgoingQty = Math.floor(initialStock / 4);
-
+          
           // Create Product
           batch.set(productRef, {
             id: productId,
@@ -114,45 +122,73 @@ export default function SeederPage() {
             sku: productData.sku,
             category: productData.category,
             safetyStock: productData.safetyStock,
+            fastMovingThreshold: productData.fastMovingThreshold,
             unit: productData.unit,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
+            description: productData.description,
+            createdAt: Timestamp.now(),
+            updatedAt: Timestamp.now(),
           });
           addLog(`📝 Prepared product: ${productData.name}`);
 
-          const batchId = doc(stockMovementsRef).id; // Unique ID for this batch
+          // Generate historical data
+          for (let i = historyMonths; i >= 0; i--) {
+            const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            
+            // 1-2 incoming batches per month
+            const incomingCount = Math.floor(Math.random() * 2) + 1;
+            for (let j = 0; j < incomingCount; j++) {
+                const incomingQty = Math.floor(Math.random() * 50) + 20; // 20 to 70 units
+                const dayOfMonth = Math.floor(Math.random() * 15) + 1; // first half of month
+                const transactionDate = new Date(monthDate.getFullYear(), monthDate.getMonth(), dayOfMonth);
+                const productionDate = addDays(transactionDate, -30); // Prod 30 days before received
+                const expiryDate = addDays(productionDate, 365); // Expires in 1 year
 
-          // Create Initial Incoming Stock Movement
-          const incomingStockRef = doc(stockMovementsRef);
-          batch.set(incomingStockRef, {
-            id: incomingStockRef.id,
-            productId: productId,
-            type: 'incoming',
-            quantity: initialStock,
-            date: serverTimestamp(),
-            userId: 'system-seed',
-            batchId: batchId, 
-          });
-          addLog(`  -> Logged incoming movement of ${initialStock} units.`);
+                const incomingStockRef = doc(stockMovementsRef);
+                const batchId = incomingStockRef.id;
 
-           // Create a Historical Outgoing Stock Movement
-            if (outgoingQty > 0) {
-                const outgoingStockRef = doc(stockMovementsRef);
-                batch.set(outgoingStockRef, {
-                    id: outgoingStockRef.id,
+                batch.set(incomingStockRef, {
+                    id: incomingStockRef.id,
                     productId: productId,
-                    type: 'outgoing',
-                    quantity: outgoingQty,
-                    date: serverTimestamp(),
-                    userId: 'system-sale',
-                    batchId: batchId, // Reference the same batch
+                    type: 'incoming',
+                    quantity: incomingQty,
+                    date: Timestamp.fromDate(transactionDate),
+                    userId: 'system-seed',
+                    batchId: batchId, 
+                    productionDate: Timestamp.fromDate(productionDate),
+                    expiryDate: Timestamp.fromDate(expiryDate),
                 });
-                addLog(`  -> Logged outgoing movement of ${outgoingQty} units.`);
+                addLog(`  -> Month -${i}: Logged incoming batch of ${incomingQty} units.`);
+
+                // 2-5 outgoing transactions per incoming batch
+                const outgoingCount = Math.floor(Math.random() * 4) + 2;
+                let remainingQty = incomingQty;
+                for (let k = 0; k < outgoingCount; k++) {
+                    if (remainingQty <= 0) break;
+                    const outgoingQty = Math.min(remainingQty, Math.floor(Math.random() * 15) + 1); // 1 to 15 units
+                    remainingQty -= outgoingQty;
+
+                    const outgoingDay = dayOfMonth + (Math.floor(Math.random() * 15) + 1); // second half of month
+                    const outgoingDate = new Date(monthDate.getFullYear(), monthDate.getMonth(), outgoingDay);
+                    if (outgoingDate > now) continue; // Don't create future data
+
+                    const outgoingStockRef = doc(stockMovementsRef);
+                    batch.set(outgoingStockRef, {
+                        id: outgoingStockRef.id,
+                        productId: productId,
+                        type: 'outgoing',
+                        quantity: outgoingQty,
+                        date: Timestamp.fromDate(outgoingDate),
+                        userId: 'system-sale',
+                        batchId: batchId, // Reference the same batch
+                    });
+                     addLog(`    - Sold ${outgoingQty} units.`);
+                }
             }
+          }
         }
 
         await batch.commit();
-        addLog('✔️ Product and stock movement seeding complete.');
+        addLog('✔️ Product and historical stock movement seeding complete.');
       } else {
         addLog('⏩ Products collection is not empty. Skipping product seeding.');
       }
@@ -161,7 +197,7 @@ export default function SeederPage() {
       setStatus('success');
       toast({
         title: 'Seeding Complete',
-        description: 'Database has been populated with initial data.',
+        description: 'Database has been populated with rich historical data.',
       });
     } catch (error: any) {
       addLog(`❌ An error occurred: ${error.message}`);
@@ -183,13 +219,13 @@ export default function SeederPage() {
     <main className="flex flex-col items-center justify-center min-h-screen bg-background p-4">
       <PageHeader
         title="Database Seeder"
-        description="Populate your Firestore database with initial data for users and products."
+        description="Populate your Firestore database with rich historical data for users, products, and transactions."
       />
       <Card className="w-full max-w-2xl">
         <CardHeader>
-          <CardTitle>Seed Initial Data</CardTitle>
+          <CardTitle>Seed Historical Data</CardTitle>
           <CardDescription>
-            Click the button below to populate the `users`, `products`, and `stock_movements` collections. This process is idempotent and will skip collections that are already populated.
+            Click the button below to populate your collections. This will generate several months of stock history to make forecasting more effective. The process is idempotent and will skip collections that are already populated.
           </CardDescription>
         </CardHeader>
         <CardContent className="text-center">
