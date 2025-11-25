@@ -41,7 +41,7 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
-import { StockMovementsDataTable } from './stock-movements-data-table';
+import { StockMovementsDataTable } from '../stock-movements-data-table';
 import { useTranslations } from 'next-intl';
 
 interface IncomingClientProps {

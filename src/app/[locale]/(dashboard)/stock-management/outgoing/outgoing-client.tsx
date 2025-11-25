@@ -37,7 +37,7 @@ import {
 } from 'lucide-react';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { StockMovementsDataTable } from './stock-movements-data-table';
+import { StockMovementsDataTable } from '../stock-movements-data-table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { QrScannerComponent } from '@/components/dashboard/qr-scanner';
 import { useTranslations } from 'next-intl';

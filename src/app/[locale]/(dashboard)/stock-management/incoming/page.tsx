@@ -42,19 +42,19 @@ export default function IncomingStockPage() {
   
   if (!currentUser) {
     return (
-      <div className="container mx-auto p-4 sm:p-6">
+      <>
         <PageHeader
             title={t('incoming_title')}
             description={t('description')}
         />
         <Skeleton className="h-[600px] w-full" />
-      </div>
+      </>
     )
   }
 
   if (!canViewStockManagement) {
     return (
-     <div className="container mx-auto p-4 sm:p-6">
+     <>
        <PageHeader
          title={t('incoming_title')}
          description={t('description')}
@@ -66,24 +66,24 @@ export default function IncomingStockPage() {
            {t('access_denied_desc_view')}
          </AlertDescription>
        </Alert>
-     </div>
+     </>
    );
  }
 
   if (isLoading) {
     return (
-      <div className="container mx-auto p-4 sm:p-6">
+      <>
         <PageHeader
           title={t('incoming_title')}
           description={t('description')}
         />
         <Skeleton className="h-[600px] w-full" />
-      </div>
+      </>
     );
   }
 
   return (
-    <div className="container mx-auto p-4 sm:p-6">
+    <>
         <PageHeader
             title={t('incoming_title')}
             description={t('description')}
@@ -92,6 +92,6 @@ export default function IncomingStockPage() {
             products={products ?? []}
             movements={stockMovements?.filter(m => m.type === 'incoming') ?? []}
         />
-      </div>
+      </>
   );
 }
