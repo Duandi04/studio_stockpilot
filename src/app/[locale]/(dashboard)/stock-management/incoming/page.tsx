@@ -2,7 +2,7 @@
 'use client';
 
 import { PageHeader } from '@/components/page-header';
-import { StockClient } from './stock-client';
+import { IncomingClient } from './incoming-client';
 import {
   useCollection,
   useFirestore,
@@ -17,7 +17,7 @@ import { ShieldAlert } from 'lucide-react';
 import { UserContext } from '@/context/user-context';
 import { useTranslations } from 'next-intl';
 
-export default function StockMovementsPage() {
+export default function IncomingStockPage() {
   const t = useTranslations("StockManagementPage");
   const { currentUser } = useContext(UserContext);
   const firestore = useFirestore();
@@ -44,7 +44,7 @@ export default function StockMovementsPage() {
     return (
       <div className="container mx-auto p-4 sm:p-6">
         <PageHeader
-            title={t('title')}
+            title={t('incoming_title')}
             description={t('description')}
         />
         <Skeleton className="h-[600px] w-full" />
@@ -56,7 +56,7 @@ export default function StockMovementsPage() {
     return (
      <div className="container mx-auto p-4 sm:p-6">
        <PageHeader
-         title={t('title')}
+         title={t('incoming_title')}
          description={t('description')}
        />
        <Alert variant="destructive" className="max-w-2xl mx-auto">
@@ -74,7 +74,7 @@ export default function StockMovementsPage() {
     return (
       <div className="container mx-auto p-4 sm:p-6">
         <PageHeader
-          title={t('title')}
+          title={t('incoming_title')}
           description={t('description')}
         />
         <Skeleton className="h-[600px] w-full" />
@@ -85,12 +85,12 @@ export default function StockMovementsPage() {
   return (
     <div className="container mx-auto p-4 sm:p-6">
         <PageHeader
-            title={t('title')}
+            title={t('incoming_title')}
             description={t('description')}
         />
-        <StockClient
+        <IncomingClient
             products={products ?? []}
-            movements={stockMovements ?? []}
+            movements={stockMovements?.filter(m => m.type === 'incoming') ?? []}
         />
       </div>
   );

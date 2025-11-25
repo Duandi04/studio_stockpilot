@@ -1,0 +1,315 @@
+
+'use client';
+
+import React, { useState, useEffect, useMemo } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import type { Product, BatchSummary, StockMovement } from '@/lib/types';
+import { useAuth, useFirestore } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
+import {
+  collection,
+  doc,
+  writeBatch,
+  serverTimestamp,
+} from 'firebase/firestore';
+import {
+  Loader2,
+  ScanLine,
+  X,
+} from 'lucide-react';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { StockMovementsDataTable } from './stock-movements-data-table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { QrScannerComponent } from '@/components/dashboard/qr-scanner';
+import { useTranslations } from 'next-intl';
+
+interface OutgoingClientProps {
+  products: Product[];
+  allMovements: StockMovement[];
+}
+
+const outgoingSchema = z.object({
+  batchId: z.string().min(1, 'Product batch is required.'),
+  quantity: z.coerce.number().min(1, 'Quantity must be at least 1.'),
+});
+
+
+export function OutgoingClient({
+  products,
+  allMovements,
+}: OutgoingClientProps) {
+  const t = useTranslations("StockManagementPage.client");
+  const auth = useAuth();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const [isScanning, setIsScanning] = useState(false);
+
+  const outgoingForm = useForm<z.infer<typeof outgoingSchema>>({
+    resolver: zodResolver(outgoingSchema),
+    defaultValues: { batchId: '', quantity: 0 },
+  });
+
+  const batches: BatchSummary[] = useMemo(() => {
+    if (!allMovements) return [];
+    
+    const batchMap = new Map<string, BatchSummary>();
+
+    const sortedMovements = [...allMovements]
+      .filter(m => m.date) 
+      .sort((a,b) => (a.date as any).toDate() - (b.date as any).toDate());
+
+    for (const movement of sortedMovements) {
+        if (!movement.date) continue;
+
+        if (movement.type === 'incoming') {
+            batchMap.set(movement.batchId, {
+                id: movement.batchId,
+                productId: movement.productId,
+                initialQuantity: movement.quantity,
+                remainingQuantity: movement.quantity, 
+                receivedDate: (movement.date as any).toDate(),
+                productionDate: (movement.productionDate as any)?.toDate(),
+                expiryDate: (movement.expiryDate as any)?.toDate(),
+            });
+        } else if (movement.type === 'outgoing') {
+            const batch = batchMap.get(movement.batchId);
+            if (batch) {
+                batch.remainingQuantity -= movement.quantity;
+            }
+        }
+    }
+    return Array.from(batchMap.values()).filter(b => b.remainingQuantity > 0).sort((a,b) => b.receivedDate.getTime() - a.receivedDate.getTime());
+  }, [allMovements]);
+
+  const watchedOutgoingBatchId = useWatch({
+    control: outgoingForm.control,
+    name: 'batchId',
+  });
+
+  const selectedBatchForOutgoing = batches.find(b => b.id === watchedOutgoingBatchId);
+
+  const onOutgoingSubmit = async (data: z.infer<typeof outgoingSchema>) => {
+    const user = auth.currentUser;
+    if (!firestore || !user ) {
+      toast({
+        variant: 'destructive',
+        title: t('toast_missing_info_title'),
+        description: t('toast_missing_info_desc'),
+      });
+      return;
+    }
+    
+    outgoingForm.clearErrors();
+
+    const batchToUpdate = batches.find((b) => b.id === data.batchId);
+    
+    if (!batchToUpdate || data.quantity > batchToUpdate.remainingQuantity) {
+      outgoingForm.setError('quantity', {
+        type: 'manual',
+        message: t('quantity_error_message', { quantity: batchToUpdate?.remainingQuantity || 0 }),
+      });
+      return;
+    }
+
+    try {
+      const b = writeBatch(firestore);
+      
+      const outgoingStockRef = doc(collection(firestore, 'stock_movements'));
+      b.set(outgoingStockRef, {
+        id: outgoingStockRef.id,
+        productId: batchToUpdate.productId,
+        type: 'outgoing',
+        quantity: data.quantity,
+        date: serverTimestamp(),
+        userId: user.uid,
+        batchId: data.batchId,
+      });
+
+      await b.commit();
+      toast({
+        title: t('toast_outgoing_success_title'),
+        description: t('toast_outgoing_success_desc'),
+      });
+      outgoingForm.reset({ batchId: '', quantity: 0 });
+
+    } catch (error: any) {
+      console.error(error);
+      toast({
+        variant: 'destructive',
+        title: t('toast_save_failed_title'),
+        description: error.message,
+      });
+    }
+  };
+
+  const handleScanSuccess = (scannedText: string) => {
+    if (!scannedText || typeof scannedText !== 'string' || !scannedText.trim()) {
+        return; // Silently ignore empty or invalid scans
+    }
+    
+    const scannedBatchId = scannedText.trim();
+    const isValidBatch = batches.some(b => b.id === scannedBatchId);
+
+    if (isValidBatch) {
+      outgoingForm.setValue('batchId', scannedBatchId);
+      setIsScanning(false);
+      toast({
+        title: t('toast_scan_success_title'),
+        description: t('toast_scan_success_desc', { batchId: scannedBatchId.substring(0, 8) }),
+      });
+    } else {
+      toast({
+        variant: 'destructive',
+        title: t('toast_invalid_batch_title'),
+        description: t('toast_invalid_batch_desc'),
+      });
+    }
+  };
+
+  const handleScanError = (error: any) => {
+    console.error('QR Scan Error:', error);
+    let title = t('toast_scan_error_title');
+    let description = t('toast_scan_error_desc');
+
+    if (error) {
+        if (error.name === 'NotAllowedError') {
+            title = t('toast_camera_denied_title');
+            description = t('toast_camera_denied_desc');
+        } else if (error.name === 'NotFoundError') {
+            title = t('toast_camera_not_found_title');
+            description = t('toast_camera_not_found_desc');
+        } else if (error.name === 'NotReadableError' || error.name === 'OverconstrainedError') {
+            title = t('toast_camera_start_error_title');
+            description = t('toast_camera_start_error_desc');
+        }
+    }
+    
+    toast({
+      variant: 'destructive',
+      title: title,
+      description: description,
+    });
+    setIsScanning(false);
+  };
+  
+  const outgoingMovements = useMemo(() => allMovements.filter(m => m.type === 'outgoing'), [allMovements]);
+  
+  return (
+    <div className="space-y-6">
+        <Card>
+            <Form {...outgoingForm}>
+              <form onSubmit={outgoingForm.handleSubmit(onOutgoingSubmit)}>
+                <CardHeader>
+                  <CardTitle>{t('outgoing_title')}</CardTitle>
+                  <CardDescription>
+                    {t('outgoing_desc')}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <FormField
+                    control={outgoingForm.control}
+                    name="batchId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('batch_label')}</FormLabel>
+                        <div className="flex gap-2">
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder={t('batch_placeholder')} />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {batches.map((b) => {
+                              const product = products.find(
+                                (p) => p.id === b.productId
+                              );
+                              return (
+                                <SelectItem key={b.id} value={b.id}>
+                                  {product?.name} - {t('batch_item_id', { id: b.id.substring(0, 8) })}
+                                  ({t('batch_item_qty', { quantity: b.remainingQuantity })})
+                                </SelectItem>
+                              );
+                            })}
+                          </SelectContent>
+                        </Select>
+                        <Button type="button" variant="outline" size="icon" onClick={() => setIsScanning(true)}>
+                            <ScanLine className="h-4 w-4" />
+                        </Button>
+                        </div>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={outgoingForm.control}
+                    name="quantity"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('quantity_label')}</FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="0" {...field} 
+                            max={selectedBatchForOutgoing?.remainingQuantity}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </CardContent>
+                <CardFooter>
+                  <Button type="submit" disabled={outgoingForm.formState.isSubmitting}>
+                    {outgoingForm.formState.isSubmitting && (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    )}
+                    {t('save_outgoing_button')}
+                  </Button>
+                </CardFooter>
+              </form>
+            </Form>
+        </Card>
+
+      <Dialog open={isScanning} onOpenChange={setIsScanning}>
+        <DialogContent className="max-w-md">
+            <DialogHeader>
+                <DialogTitle>{t('scan_dialog_title')}</DialogTitle>
+                <DialogDescription>
+                    {t('scan_dialog_desc')}
+                </DialogDescription>
+            </DialogHeader>
+            <QrScannerComponent onScanSuccess={handleScanSuccess} onScanError={handleScanError} />
+             <Button variant="outline" onClick={() => setIsScanning(false)}>
+                <X className="mr-2 h-4 w-4" />
+                {t('cancel_button')}
+            </Button>
+        </DialogContent>
+      </Dialog>
+      
+        <StockMovementsDataTable 
+            movementType="outgoing"
+            movements={outgoingMovements} 
+            products={products} 
+        />
+    </div>
+  );
+}

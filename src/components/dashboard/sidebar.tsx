@@ -8,6 +8,9 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem
 } from "@/components/ui/sidebar";
 import {
   LayoutDashboard,
@@ -19,6 +22,8 @@ import {
   Activity,
   User as UserIcon,
   Bell,
+  ArrowDownToLine,
+  ArrowUpFromLine,
 } from "lucide-react";
 import type { User } from '@/lib/types';
 import { useSidebar } from '@/components/ui/sidebar';
@@ -35,15 +40,23 @@ export function AppSidebar({ currentUser }: { currentUser: User | null }) {
   };
 
   const roleAccess: RoleAccess = {
-    'Admin': ['/', '/products', '/stock-management', '/users', '/notifications'],
-    'Owner': ['/', '/products', '/stock-management', '/users', '/forecasting', '/analysis', '/notifications'],
+    'Admin': ['/', '/products', '/stock-management', '/notifications', '/users'],
+    'Owner': ['/', '/products', '/stock-management', '/notifications', '/users', '/forecasting', '/analysis'],
     'Stock Manager': ['/', '/products', '/stock-management', '/notifications']
   };
   
   const menuItems = [
     { href: "/", label: t("dashboard"), icon: LayoutDashboard },
     { href: "/products", label: t("products"), icon: Boxes },
-    { href: "/stock-management", label: t("stock_movements"), icon: ArrowRightLeft },
+    { 
+      href: "/stock-management", 
+      label: t("stock_movements"), 
+      icon: ArrowRightLeft,
+      subItems: [
+        { href: "/stock-management/incoming", label: t("incoming"), icon: ArrowDownToLine },
+        { href: "/stock-management/outgoing", label: t("outgoing"), icon: ArrowUpFromLine },
+      ]
+    },
     { href: "/notifications", label: t("notifications"), icon: Bell },
     { href: "/users", label: t("user_management"), icon: Users },
     { href: "/forecasting", label: t("forecasting"), icon: LineChart },
@@ -56,9 +69,6 @@ export function AppSidebar({ currentUser }: { currentUser: User | null }) {
 
   const userRole = currentUser?.role || 'Stock Manager';
   const accessiblePaths = roleAccess[userRole] || [];
-
-  const visibleMenuItems = menuItems.filter(item => accessiblePaths.includes(item.href));
-  const visibleBottomMenuItems = bottomMenuItems.filter(item => !item.hidden);
 
   const handleLinkClick = () => {
     setOpenMobile(false);
@@ -73,23 +83,57 @@ export function AppSidebar({ currentUser }: { currentUser: User | null }) {
         </div>
       </SidebarHeader>
       <SidebarMenu className="flex-1">
-        {visibleMenuItems.map((item) => (
-          <SidebarMenuItem key={item.href}>
-             <SidebarMenuButton
-              asChild
-              isActive={pathname === item.href}
-              tooltip={item.label}
-              onClick={handleLinkClick}
-            >
-              <Link href={item.href}>
-                <item.icon />
-                <span>{item.label}</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        ))}
-        {visibleBottomMenuItems.map((item) => (
-            <SidebarMenuItem key={item.href} className="mt-auto">
+        {menuItems.map((item) => {
+            if (!accessiblePaths.includes(item.href)) {
+                return null;
+            }
+
+            if (item.subItems) {
+                const isSubActive = item.subItems.some(sub => pathname.startsWith(sub.href));
+                return (
+                    <SidebarMenuItem key={item.href}>
+                         <SidebarMenuButton
+                            isActive={pathname.startsWith(item.href)}
+                            isCollapsible
+                            tooltip={item.label}
+                            >
+                            <item.icon />
+                            <span>{item.label}</span>
+                        </SidebarMenuButton>
+                        <SidebarMenuSub>
+                            {item.subItems.map(subItem => (
+                                <SidebarMenuSubItem key={subItem.href}>
+                                    <SidebarMenuSubButton asChild isActive={pathname === subItem.href} onClick={handleLinkClick}>
+                                        <Link href={subItem.href}>
+                                            <subItem.icon />
+                                            <span>{subItem.label}</span>
+                                        </Link>
+                                    </SidebarMenuSubButton>
+                                </SidebarMenuSubItem>
+                            ))}
+                        </SidebarMenuSub>
+                    </SidebarMenuItem>
+                )
+            }
+
+          return (
+            <SidebarMenuItem key={item.href}>
+                <SidebarMenuButton
+                asChild
+                isActive={pathname === item.href}
+                tooltip={item.label}
+                onClick={handleLinkClick}
+                >
+                <Link href={item.href}>
+                    <item.icon />
+                    <span>{item.label}</span>
+                </Link>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+          )
+        })}
+        {bottomMenuItems.map((item) => (
+            !item.hidden && <SidebarMenuItem key={item.href} className="mt-auto">
                 <SidebarMenuButton
                 asChild
                 isActive={pathname.startsWith(item.href)}

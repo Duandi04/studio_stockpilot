@@ -63,7 +63,7 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react';
-import type { StockMovement, Product, User } from '@/lib/types';
+import type { StockMovement, Product } from '@/lib/types';
 import { format, differenceInDays } from 'date-fns';
 import { cn } from '@/lib/utils';
 import {
@@ -78,9 +78,9 @@ import {
 import QRCode from 'qrcode.react';
 import { useTranslations } from 'next-intl';
 import { UserContext } from '@/context/user-context';
-import { useFirestore } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { deleteDoc, doc } from 'firebase/firestore';
+import { deleteDoc, doc, collection } from 'firebase/firestore';
 import { StockMovementForm } from './stock-movement-form';
 
 // StockMovementDetailsDialog component
@@ -240,34 +240,35 @@ export function StockMovementsDataTable({
   const { currentUser } = React.useContext(UserContext);
   const firestore = useFirestore();
   const { toast } = useToast();
-
+  
   const canEditOrDelete = currentUser?.role === 'Admin' || currentUser?.role === 'Owner';
   
+  const allMovementsQuery = useMemoFirebase(
+    () => (firestore ? collection(firestore, 'stock_movements') : null),
+    [firestore]
+  );
+  const { data: allMovements } = useCollection<StockMovement>(allMovementsQuery);
+
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
     []
   );
   const [columnVisibility, setColumnVisibility] =
-    React.useState<VisibilityState>({});
+    React.useState<VisibilityState>({
+        productionDate: movementType === 'outgoing' ? false : true,
+        expiryDate: movementType === 'outgoing' ? false : true,
+    });
   const [rowSelection, setRowSelection] = React.useState({});
   const [movementToDelete, setMovementToDelete] = React.useState<MovementData | null>(null);
 
   const data = React.useMemo(() => {
-    // This logic now needs to consider all movements to determine lock status
     const batchUsage = new Set<string>();
-    const allMovements = movements; // Assuming 'movements' passed in might be pre-filtered
-    
-    // To correctly lock, we need a full picture of movements, which might not be available here.
-    // A simplified approach is taken: if a movement is outgoing, its incoming parent is locked.
-    // For this to work, we'd need to fetch all movements, not just one type.
-    // The current structure passes filtered movements. We'll work with what we have.
-    const incomingMovements = movementType === 'incoming' ? movements : [];
-    const outgoingMovements = movementType === 'outgoing' ? movements : [];
-
-    outgoingMovements.forEach(m => batchUsage.add(m.batchId));
+    if (allMovements) {
+        allMovements.filter(m => m.type === 'outgoing').forEach(m => batchUsage.add(m.batchId));
+    }
 
     return movements.map((m) => {
-      const isLocked = m.type === 'incoming' && batchUsage.has(m.batchId);
+      const isLocked = m.type === 'incoming' && batchUsage.has(m.id);
       return {
         ...m,
         productName: products.find((p) => p.id === m.productId)?.name || 'Unknown',
@@ -276,7 +277,7 @@ export function StockMovementsDataTable({
         isLocked,
       };
     });
-  }, [movements, products, movementType]);
+  }, [movements, products, allMovements]);
 
   type MovementData = (typeof data)[0];
 
@@ -342,7 +343,6 @@ export function StockMovementsDataTable({
             const date = (row.original.productionDate as any)?.toDate();
             return date ? format(date, 'PP') : 'N/A';
         },
-        enableHiding: movementType === 'outgoing',
       },
       {
         accessorKey: 'expiryDate',
@@ -384,7 +384,6 @@ export function StockMovementsDataTable({
                 </div>
             )
         },
-        enableHiding: movementType === 'outgoing',
       },
       {
         accessorKey: 'date',
@@ -410,7 +409,7 @@ export function StockMovementsDataTable({
         id: 'actions',
         cell: ({ row }) => {
           const movement = row.original;
-          const isActionDisabled = movement.isLocked || movement.type === 'outgoing';
+          const isActionDisabled = movement.isLocked;
           
           return (
             <div className="text-right">
@@ -480,7 +479,7 @@ export function StockMovementsDataTable({
         },
       },
     ],
-    [products, t, canEditOrDelete, movementType]
+    [products, t, canEditOrDelete, data]
   );
 
   const table = useReactTable({
@@ -500,12 +499,6 @@ export function StockMovementsDataTable({
       columnVisibility,
       rowSelection,
     },
-    initialState: {
-        columnVisibility: {
-            productionDate: movementType === 'outgoing' ? false : true,
-            expiryDate: movementType === 'outgoing' ? false : true,
-        }
-    }
   });
 
   const handleExport = () => {
@@ -521,7 +514,7 @@ export function StockMovementsDataTable({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `stock_movements_report_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `stock_movements_${movementType}_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -531,8 +524,8 @@ export function StockMovementsDataTable({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('title')}</CardTitle>
-        <CardDescription>{t('description')}</CardDescription>
+        <CardTitle>{movementType === 'incoming' ? t('incoming_title') : t('outgoing_title')}</CardTitle>
+        <CardDescription>{movementType === 'incoming' ? t('incoming_desc') : t('outgoing_desc')}</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="w-full">
