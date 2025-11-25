@@ -1,3 +1,4 @@
+
 {
   "Header": {
     "profile": "个人资料",
@@ -230,6 +231,8 @@
     "client": {
       "tab_incoming": "入库批次",
       "tab_outgoing": "出库批次",
+      "history_incoming_tab": "入库历史",
+      "history_outgoing_tab": "出库历史",
       "incoming_title": "记录入库库存",
       "incoming_desc": "记录进入您库存的新批次物品。将生成新的批次ID（和QR码）。",
       "product_label": "产品",

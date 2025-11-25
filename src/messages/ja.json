@@ -1,3 +1,4 @@
+
 {
   "Header": {
     "profile": "プロフィール",
@@ -230,6 +231,8 @@
     "client": {
       "tab_incoming": "入庫バッチ",
       "tab_outgoing": "出庫バッチ",
+      "history_incoming_tab": "入庫履歴",
+      "history_outgoing_tab": "出庫履歴",
       "incoming_title": "入庫在庫を記録",
       "incoming_desc": "在庫に到着した新しいアイテムのバッチを記録します。新しいバッチID（およびQRコード）が生成されます。",
       "product_label": "製品",

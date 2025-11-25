@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -51,7 +51,6 @@ import { useTranslations } from 'next-intl';
 
 interface StockClientProps {
   products: Product[];
-  batches: BatchSummary[];
   movements: StockMovement[];
 }
 
@@ -70,7 +69,6 @@ const outgoingSchema = z.object({
 
 export function StockClient({
   products,
-  batches,
   movements,
 }: StockClientProps) {
   const t = useTranslations("StockManagementPage.client");
@@ -88,11 +86,38 @@ export function StockClient({
     resolver: zodResolver(outgoingSchema),
     defaultValues: { batchId: '', quantity: 0 },
   });
-  
-  const allMovementsQuery = useMemoFirebase(
-    () => (firestore ? collection(firestore, 'stock_movements') : null),
-    [firestore]
-  );
+
+  const batches: BatchSummary[] = useMemo(() => {
+    if (!movements) return [];
+    
+    const batchMap = new Map<string, BatchSummary>();
+
+    const sortedMovements = [...movements]
+      .filter(m => m.date) 
+      .sort((a,b) => (a.date as any).toDate() - (b.date as any).toDate());
+
+    for (const movement of sortedMovements) {
+        if (!movement.date) continue;
+
+        if (movement.type === 'incoming') {
+            batchMap.set(movement.batchId, {
+                id: movement.batchId,
+                productId: movement.productId,
+                initialQuantity: movement.quantity,
+                remainingQuantity: movement.quantity, 
+                receivedDate: (movement.date as any).toDate(),
+                productionDate: (movement.productionDate as any)?.toDate(),
+                expiryDate: (movement.expiryDate as any)?.toDate(),
+            });
+        } else if (movement.type === 'outgoing') {
+            const batch = batchMap.get(movement.batchId);
+            if (batch) {
+                batch.remainingQuantity -= movement.quantity;
+            }
+        }
+    }
+    return Array.from(batchMap.values()).sort((a,b) => b.receivedDate.getTime() - a.receivedDate.getTime());
+  }, [movements]);
 
   const watchedOutgoingBatchId = useWatch({
     control: outgoingForm.control,
@@ -254,15 +279,13 @@ export function StockClient({
     });
     setIsScanning(false);
   };
+
+  const incomingMovements = useMemo(() => movements.filter(m => m.type === 'incoming'), [movements]);
+  const outgoingMovements = useMemo(() => movements.filter(m => m.type === 'outgoing'), [movements]);
   
   return (
     <div className="space-y-6">
-      <Tabs defaultValue="incoming">
-        <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="incoming">{t('tab_incoming')}</TabsTrigger>
-            <TabsTrigger value="outgoing">{t('tab_outgoing')}</TabsTrigger>
-        </TabsList>
-        <TabsContent value="incoming">
+      <div className="grid md:grid-cols-2 gap-6">
           <Card>
             <Form {...incomingForm}>
               <form onSubmit={incomingForm.handleSubmit(onIncomingSubmit)}>
@@ -406,8 +429,6 @@ export function StockClient({
               </form>
             </Form>
           </Card>
-        </TabsContent>
-        <TabsContent value="outgoing">
           <Card>
             <Form {...outgoingForm}>
               <form onSubmit={outgoingForm.handleSubmit(onOutgoingSubmit)}>
@@ -481,8 +502,7 @@ export function StockClient({
               </form>
             </Form>
           </Card>
-        </TabsContent>
-      </Tabs>
+      </div>
 
       <Dialog open={isScanning} onOpenChange={setIsScanning}>
         <DialogContent className="max-w-md">
@@ -500,8 +520,26 @@ export function StockClient({
         </DialogContent>
       </Dialog>
 
-
-      <StockMovementsDataTable movements={movements} products={products} />
+      <Tabs defaultValue="incoming_history">
+        <TabsList>
+            <TabsTrigger value="incoming_history">{t('history_incoming_tab')}</TabsTrigger>
+            <TabsTrigger value="outgoing_history">{t('history_outgoing_tab')}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="incoming_history">
+            <StockMovementsDataTable 
+                movementType="incoming"
+                movements={incomingMovements} 
+                products={products} 
+            />
+        </TabsContent>
+        <TabsContent value="outgoing_history">
+             <StockMovementsDataTable 
+                movementType="outgoing"
+                movements={outgoingMovements} 
+                products={products} 
+            />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

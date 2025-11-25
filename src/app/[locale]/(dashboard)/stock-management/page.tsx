@@ -9,9 +9,9 @@ import {
   useMemoFirebase,
 } from '@/firebase';
 import { collection, orderBy, query } from 'firebase/firestore';
-import type { Product, StockMovement, BatchSummary } from '@/lib/types';
+import type { Product, StockMovement } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useMemo, useContext } from 'react';
+import { useContext } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ShieldAlert } from 'lucide-react';
 import { UserContext } from '@/context/user-context';
@@ -37,39 +37,6 @@ export default function StockMovementsPage() {
   );
   const { data: stockMovements, isLoading: movementsLoading } =
     useCollection<StockMovement>(stockMovementsQuery);
-
- const batchSummaries: BatchSummary[] = useMemo(() => {
-    if (!stockMovements) return [];
-    
-    const batches = new Map<string, BatchSummary>();
-
-    const sortedMovements = [...stockMovements]
-      .filter(m => m.date) 
-      .sort((a,b) => (a.date as any).toDate() - (b.date as any).toDate());
-
-    for (const movement of sortedMovements) {
-        if (!movement.date) continue;
-
-        if (movement.type === 'incoming') {
-            batches.set(movement.batchId, {
-                id: movement.batchId,
-                productId: movement.productId,
-                initialQuantity: movement.quantity,
-                remainingQuantity: movement.quantity, 
-                receivedDate: (movement.date as any).toDate(),
-                productionDate: (movement.productionDate as any)?.toDate(),
-                expiryDate: (movement.expiryDate as any)?.toDate(),
-            });
-        } else if (movement.type === 'outgoing') {
-            const batch = batches.get(movement.batchId);
-            if (batch) {
-                batch.remainingQuantity -= movement.quantity;
-            }
-        }
-    }
-    return Array.from(batches.values()).sort((a,b) => b.receivedDate.getTime() - a.receivedDate.getTime());
-
-  }, [stockMovements]);
 
   const isLoading = productsLoading || (canViewStockManagement && movementsLoading);
   
@@ -123,7 +90,6 @@ export default function StockMovementsPage() {
         />
         <StockClient
             products={products ?? []}
-            batches={batchSummaries ?? []}
             movements={stockMovements ?? []}
         />
       </div>

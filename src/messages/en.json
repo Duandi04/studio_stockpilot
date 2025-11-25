@@ -1,3 +1,4 @@
+
 {
   "Header": {
     "profile": "Profile",
@@ -230,6 +231,8 @@
     "client": {
       "tab_incoming": "Incoming Batch",
       "tab_outgoing": "Outgoing Batch",
+      "history_incoming_tab": "Incoming History",
+      "history_outgoing_tab": "Outgoing History",
       "incoming_title": "Record Incoming Stock",
       "incoming_desc": "Log a new batch of items arriving in your inventory. A new batch ID (and QR code) will be generated.",
       "product_label": "Product",

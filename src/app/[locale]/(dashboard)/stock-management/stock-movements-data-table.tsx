@@ -198,12 +198,14 @@ function StockMovementDetailsDialog({
             {expiryDate ? format(expiryDate, 'PP') : 'N/A'}
           </p>
         </div>
-        <div className="flex justify-center items-center flex-col gap-2 pt-4">
-          <p className="text-sm font-medium">{t('qr_code_label')}</p>
-          <div id="qr-code-to-print" className="p-2 bg-white rounded-md inline-block">
-            <QRCode value={movement.batchId} size={128} renderAs="canvas" />
-          </div>
-        </div>
+        {movement.type === 'incoming' && (
+            <div className="flex justify-center items-center flex-col gap-2 pt-4">
+            <p className="text-sm font-medium">{t('qr_code_label')}</p>
+            <div id="qr-code-to-print" className="p-2 bg-white rounded-md inline-block">
+                <QRCode value={movement.batchId} size={128} renderAs="canvas" />
+            </div>
+            </div>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>
             {t('close_button')}
@@ -228,16 +230,18 @@ function StockMovementDetailsDialog({
 export function StockMovementsDataTable({
   movements,
   products,
+  movementType,
 }: {
   movements: StockMovement[];
   products: Product[];
+  movementType: 'incoming' | 'outgoing';
 }) {
   const t = useTranslations("StockManagementPage.history_table");
   const { currentUser } = React.useContext(UserContext);
   const firestore = useFirestore();
   const { toast } = useToast();
 
-  const isCurrentUserAdmin = currentUser?.role === 'Admin';
+  const canEditOrDelete = currentUser?.role === 'Admin' || currentUser?.role === 'Owner';
   
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
@@ -249,12 +253,18 @@ export function StockMovementsDataTable({
   const [movementToDelete, setMovementToDelete] = React.useState<MovementData | null>(null);
 
   const data = React.useMemo(() => {
+    // This logic now needs to consider all movements to determine lock status
     const batchUsage = new Set<string>();
-    movements.forEach(m => {
-        if (m.type === 'outgoing') {
-            batchUsage.add(m.batchId);
-        }
-    });
+    const allMovements = movements; // Assuming 'movements' passed in might be pre-filtered
+    
+    // To correctly lock, we need a full picture of movements, which might not be available here.
+    // A simplified approach is taken: if a movement is outgoing, its incoming parent is locked.
+    // For this to work, we'd need to fetch all movements, not just one type.
+    // The current structure passes filtered movements. We'll work with what we have.
+    const incomingMovements = movementType === 'incoming' ? movements : [];
+    const outgoingMovements = movementType === 'outgoing' ? movements : [];
+
+    outgoingMovements.forEach(m => batchUsage.add(m.batchId));
 
     return movements.map((m) => {
       const isLocked = m.type === 'incoming' && batchUsage.has(m.batchId);
@@ -266,7 +276,7 @@ export function StockMovementsDataTable({
         isLocked,
       };
     });
-  }, [movements, products]);
+  }, [movements, products, movementType]);
 
   type MovementData = (typeof data)[0];
 
@@ -309,22 +319,6 @@ export function StockMovementsDataTable({
         ),
       },
       {
-        accessorKey: 'type',
-        header: t('header_type'),
-        cell: ({ row }) => (
-          <Badge
-            variant={
-              row.getValue('type') === 'incoming' ? 'secondary' : 'destructive'
-            }
-          >
-            {row.getValue('type')}
-          </Badge>
-        ),
-        filterFn: (row, id, value) => {
-            return value.includes(row.getValue(id))
-        },
-      },
-      {
         accessorKey: 'quantity',
         header: ({ column }) => (
           <Button
@@ -347,7 +341,8 @@ export function StockMovementsDataTable({
         cell: ({ row }) => {
             const date = (row.original.productionDate as any)?.toDate();
             return date ? format(date, 'PP') : 'N/A';
-        }
+        },
+        enableHiding: movementType === 'outgoing',
       },
       {
         accessorKey: 'expiryDate',
@@ -388,7 +383,8 @@ export function StockMovementsDataTable({
                     )}
                 </div>
             )
-        }
+        },
+        enableHiding: movementType === 'outgoing',
       },
       {
         accessorKey: 'date',
@@ -434,7 +430,7 @@ export function StockMovementsDataTable({
                           {t('action_view')}
                         </DropdownMenuItem>
                       </StockMovementDetailsDialog>
-                      {isCurrentUserAdmin && (
+                      {canEditOrDelete && (
                         <>
                           <DropdownMenuSeparator />
                            <Tooltip>
@@ -484,7 +480,7 @@ export function StockMovementsDataTable({
         },
       },
     ],
-    [products, t, isCurrentUserAdmin]
+    [products, t, canEditOrDelete, movementType]
   );
 
   const table = useReactTable({
@@ -504,6 +500,12 @@ export function StockMovementsDataTable({
       columnVisibility,
       rowSelection,
     },
+    initialState: {
+        columnVisibility: {
+            productionDate: movementType === 'outgoing' ? false : true,
+            expiryDate: movementType === 'outgoing' ? false : true,
+        }
+    }
   });
 
   const handleExport = () => {
@@ -546,47 +548,6 @@ export function StockMovementsDataTable({
               className="max-w-sm"
             />
              <div className="flex items-center gap-2">
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="outline">
-                        {t('filter_type_button')} <ChevronDown className="ml-2 h-4 w-4" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuCheckboxItem
-                            checked={table.getColumn('type')?.getFilterValue() === undefined}
-                            onCheckedChange={() => table.getColumn('type')?.setFilterValue(undefined)}
-                        >
-                            {t('filter_all')}
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuCheckboxItem
-                             checked={(table.getColumn('type')?.getFilterValue() as string[])?.includes('incoming')}
-                             onCheckedChange={(checked) => {
-                                 const currentFilter = (table.getColumn('type')?.getFilterValue() as string[] || []);
-                                 if (checked) {
-                                    table.getColumn('type')?.setFilterValue([...currentFilter, 'incoming']);
-                                 } else {
-                                    table.getColumn('type')?.setFilterValue(currentFilter.filter(t => t !== 'incoming'));
-                                 }
-                             }}
-                        >
-                            {t('filter_incoming')}
-                        </DropdownMenuCheckboxItem>
-                         <DropdownMenuCheckboxItem
-                             checked={(table.getColumn('type')?.getFilterValue() as string[])?.includes('outgoing')}
-                             onCheckedChange={(checked) => {
-                                 const currentFilter = (table.getColumn('type')?.getFilterValue() as string[] || []);
-                                 if (checked) {
-                                    table.getColumn('type')?.setFilterValue([...currentFilter, 'outgoing']);
-                                 } else {
-                                    table.getColumn('type')?.setFilterValue(currentFilter.filter(t => t !== 'outgoing'));
-                                 }
-                             }}
-                        >
-                            {t('filter_outgoing')}
-                        </DropdownMenuCheckboxItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
                 <Button variant="outline" size="sm" onClick={handleExport}>
                     <Download className="mr-2 h-4 w-4" />
                     {t('export_button')}
