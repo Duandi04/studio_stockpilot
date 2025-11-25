@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useRef, useEffect, useCallback, useImperativeHandle, forwardRef } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import jsQR from 'jsqr';
 import { useTranslations } from 'next-intl';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -13,8 +13,7 @@ interface QrScannerComponentProps {
   onScanError: (error: Error) => void;
 }
 
-export const QrScannerComponent = forwardRef<{ cleanup: () => void }, QrScannerComponentProps>(
-  ({ onScanSuccess, onScanError }, ref) => {
+export const QrScannerComponent = ({ onScanSuccess, onScanError }: QrScannerComponentProps) => {
     const t = useTranslations("StockManagementPage.client");
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -37,11 +36,6 @@ export const QrScannerComponent = forwardRef<{ cleanup: () => void }, QrScannerC
         }
     }, []);
 
-    useImperativeHandle(ref, () => ({
-        cleanup: stopCamera
-    }));
-
-
     const tick = useCallback(() => {
         if (videoRef.current && videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA) {
         if (canvasRef.current) {
@@ -59,7 +53,6 @@ export const QrScannerComponent = forwardRef<{ cleanup: () => void }, QrScannerC
                 });
 
                 if (code) {
-                    stopCamera();
                     onScanSuccess(code.data);
                     return; // Stop scanning once a code is found
                 }
@@ -67,7 +60,7 @@ export const QrScannerComponent = forwardRef<{ cleanup: () => void }, QrScannerC
         }
         }
         animationFrameId.current = requestAnimationFrame(tick);
-    }, [onScanSuccess, stopCamera]);
+    }, [onScanSuccess]);
 
     useEffect(() => {
         const enableCamera = async () => {
@@ -75,7 +68,7 @@ export const QrScannerComponent = forwardRef<{ cleanup: () => void }, QrScannerC
             const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
             streamRef.current = stream;
             if (videoRef.current) {
-            videoRef.current.srcObject = stream;
+                videoRef.current.srcObject = stream;
             }
             setHasPermission(true);
         } catch (err) {
@@ -90,14 +83,13 @@ export const QrScannerComponent = forwardRef<{ cleanup: () => void }, QrScannerC
         
         const videoElement = videoRef.current;
         
-        // Start scanning when camera is ready
         const handleCanPlay = () => {
             animationFrameId.current = requestAnimationFrame(tick);
         }
 
         videoElement?.addEventListener('canplay', handleCanPlay);
 
-        // Cleanup
+        // Standard React cleanup function
         return () => {
             videoElement?.removeEventListener('canplay', handleCanPlay);
             stopCamera();
@@ -134,7 +126,6 @@ export const QrScannerComponent = forwardRef<{ cleanup: () => void }, QrScannerC
             <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
         </div>
     );
-  }
-);
+};
 
 QrScannerComponent.displayName = 'QrScannerComponent';
