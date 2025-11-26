@@ -49,9 +49,7 @@ const prompt = ai.definePrompt({
   output: {schema: AnalyzeStockTrendsOutputSchema},
   prompt: `You are an expert stock analyst for a manufacturing company. Your task is to analyze historical stock data for a specific product and provide a forecast and recommendations.
 
-{{#if language}}
-Generate the response in {{language}}.
-{{/if}}
+IMPORTANT: Generate the entire response in the following language: {{language}}.
 
 CONTEXT:
 - The data provided is a CSV of daily stock levels for one product.
