@@ -61,6 +61,7 @@ export default function SeederPage() {
 
     setStatus('seeding');
     setLogs([]);
+    let totalMovements = 0;
 
     try {
       addLog('🚀 Starting database seeding...');
@@ -84,7 +85,7 @@ export default function SeederPage() {
               lastName: userData.lastName,
               role: userData.role,
             });
-            addLog(`✅ Created user and profile: ${userData.email}`);
+            addLog(`✅ Created user: ${userData.email}`);
             await signOut(auth); // Sign out to create the next user
           } catch (error: any) {
             if (error.code === 'auth/email-already-in-use') {
@@ -101,7 +102,7 @@ export default function SeederPage() {
 
 
       // --- 2. Seed Products & Rich Stock History ---
-      addLog('📦 Seeding products and historical stock movements...');
+      addLog(`📦 Seeding ${initialProducts.length} products and ~100 historical stock movements...`);
       const productsSnapshot = await getDocs(collection(firestore, 'products'));
       if (productsSnapshot.empty) {
         const batch = writeBatch(firestore);
@@ -109,7 +110,7 @@ export default function SeederPage() {
         const productsRef = collection(firestore, 'products');
 
         const now = new Date();
-        const historyMonths = 6; // Generate data for the last 6 months
+        const historyDays = 180; // Generate data for the last 180 days
 
         for (const productData of initialProducts) {
           const productRef = doc(productsRef);
@@ -118,77 +119,66 @@ export default function SeederPage() {
           // Create Product
           batch.set(productRef, {
             id: productId,
-            name: productData.name,
-            sku: productData.sku,
-            category: productData.category,
-            safetyStock: productData.safetyStock,
-            fastMovingThreshold: productData.fastMovingThreshold,
-            unit: productData.unit,
-            description: productData.description,
+            ...productData,
             createdAt: Timestamp.now(),
             updatedAt: Timestamp.now(),
           });
-          addLog(`📝 Prepared product: ${productData.name}`);
+          
+          const numIncomingBatches = Math.floor(Math.random() * 3) + 2; // 2 to 4 incoming batches per product
 
-          // Generate historical data
-          for (let i = historyMonths; i >= 0; i--) {
-            const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
-            
-            // 1-2 incoming batches per month
-            const incomingCount = Math.floor(Math.random() * 2) + 1;
-            for (let j = 0; j < incomingCount; j++) {
-                const incomingQty = Math.floor(Math.random() * 50) + 20; // 20 to 70 units
-                const dayOfMonth = Math.floor(Math.random() * 15) + 1; // first half of month
-                const transactionDate = new Date(monthDate.getFullYear(), monthDate.getMonth(), dayOfMonth);
-                const productionDate = addDays(transactionDate, -30); // Prod 30 days before received
-                const expiryDate = addDays(productionDate, 365); // Expires in 1 year
+          for (let i = 0; i < numIncomingBatches; i++) {
+              const incomingQty = Math.floor(Math.random() * 80) + 20; // 20 to 100 units
+              const dayOffset = Math.floor(Math.random() * historyDays);
+              const transactionDate = addDays(now, -dayOffset);
+              const productionDate = addDays(transactionDate, -(Math.floor(Math.random() * 30) + 30)); // Prod 30-60 days before received
+              const expiryDate = addDays(productionDate, 365); // Expires in 1 year
 
-                const incomingStockRef = doc(stockMovementsRef);
-                const batchId = incomingStockRef.id;
+              const incomingStockRef = doc(stockMovementsRef);
+              const batchId = incomingStockRef.id;
+              
+              batch.set(incomingStockRef, {
+                  id: incomingStockRef.id,
+                  productId: productId,
+                  type: 'incoming',
+                  quantity: incomingQty,
+                  date: Timestamp.fromDate(transactionDate),
+                  userId: 'system-seed',
+                  batchId: batchId, 
+                  productionDate: Timestamp.fromDate(productionDate),
+                  expiryDate: Timestamp.fromDate(expiryDate),
+              });
+              totalMovements++;
+              
+              let remainingQty = incomingQty;
+              const numOutgoingTransactions = Math.floor(Math.random() * 5) + 2; // 2-6 sales per batch
 
-                batch.set(incomingStockRef, {
-                    id: incomingStockRef.id,
-                    productId: productId,
-                    type: 'incoming',
-                    quantity: incomingQty,
-                    date: Timestamp.fromDate(transactionDate),
-                    userId: 'system-seed',
-                    batchId: batchId, 
-                    productionDate: Timestamp.fromDate(productionDate),
-                    expiryDate: Timestamp.fromDate(expiryDate),
-                });
-                addLog(`  -> Month -${i}: Logged incoming batch of ${incomingQty} units.`);
+              for (let k = 0; k < numOutgoingTransactions; k++) {
+                  if (remainingQty <= 0) break;
+                  const outgoingQty = Math.min(remainingQty, Math.floor(Math.random() * (remainingQty / 2 + 1)) + 1);
+                  remainingQty -= outgoingQty;
+                  
+                  const saleDayOffset = Math.floor(Math.random() * dayOffset); // Sale happens after receiving
+                  const outgoingDate = addDays(now, -saleDayOffset);
+                  
+                  if (outgoingDate > now) continue;
 
-                // 2-5 outgoing transactions per incoming batch
-                const outgoingCount = Math.floor(Math.random() * 4) + 2;
-                let remainingQty = incomingQty;
-                for (let k = 0; k < outgoingCount; k++) {
-                    if (remainingQty <= 0) break;
-                    const outgoingQty = Math.min(remainingQty, Math.floor(Math.random() * 15) + 1); // 1 to 15 units
-                    remainingQty -= outgoingQty;
-
-                    const outgoingDay = dayOfMonth + (Math.floor(Math.random() * 15) + 1); // second half of month
-                    const outgoingDate = new Date(monthDate.getFullYear(), monthDate.getMonth(), outgoingDay);
-                    if (outgoingDate > now) continue; // Don't create future data
-
-                    const outgoingStockRef = doc(stockMovementsRef);
-                    batch.set(outgoingStockRef, {
-                        id: outgoingStockRef.id,
-                        productId: productId,
-                        type: 'outgoing',
-                        quantity: outgoingQty,
-                        date: Timestamp.fromDate(outgoingDate),
-                        userId: 'system-sale',
-                        batchId: batchId, // Reference the same batch
-                    });
-                     addLog(`    - Sold ${outgoingQty} units.`);
-                }
-            }
+                  const outgoingStockRef = doc(stockMovementsRef);
+                  batch.set(outgoingStockRef, {
+                      id: outgoingStockRef.id,
+                      productId: productId,
+                      type: 'outgoing',
+                      quantity: outgoingQty,
+                      date: Timestamp.fromDate(outgoingDate),
+                      userId: 'system-sale',
+                      batchId: batchId,
+                  });
+                  totalMovements++;
+              }
           }
         }
 
         await batch.commit();
-        addLog('✔️ Product and historical stock movement seeding complete.');
+        addLog(`✔️ Product and stock movement seeding complete. Total movements created: ${totalMovements}`);
       } else {
         addLog('⏩ Products collection is not empty. Skipping product seeding.');
       }
